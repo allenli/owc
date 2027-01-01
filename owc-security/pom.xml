@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.openweb.owc</groupId>
+    <artifactId>owc-parent</artifactId>
+    <version>0.9.0</version>
+  </parent>
+  <artifactId>owc-security</artifactId>
+  <name>owc-security :: 安全模块</name>
+  <description>安全：TLS 安全配置、管理接口认证、RBAC 权限管理、请求大小/超时限制、路径规范化、防目录穿越、防请求走私、安全响应头、敏感信息脱敏、审计日志（Phase 6/7 实现）</description>
+  <dependencies>
+    <dependency>
+      <groupId>com.openweb.owc</groupId>
+      <artifactId>owc-core</artifactId>
+    </dependency>
+  </dependencies>
+</project>

@@ -1,0 +1,422 @@
+// ============================================================================
+// OWC 配置参考（conf/server.reference.jsonc）
+// ============================================================================
+// 本文件是**带注释的参考**，不会被 OWC 直接加载；实际生效的是 conf/server.json（严格 JSON）。
+//
+// 怎么用：
+//   1. 在这里查键、默认值、生效方式与示例；
+//   2. 把需要的键复制到 conf/server.json（去掉注释）；
+//   3. bin/owc check（或 Windows 的 bin\owc-cli.bat check）校验；
+//   4. bin/owc restart 生效（仅 WAF enabled/mode 可经管理面即时切换）。
+//
+// 为什么 server.json 不能写注释：OWC 服务端与管理台按严格 JSON 解析/重写 server.json，
+// Windows 的 owc.ps1 也用 ConvertFrom-Json 读取；注释会导致启动或保存失败/被丢弃。
+// 场景示例见 conf/examples/*.jsonc；WAF 文件说明见 conf/waf/README.md；
+// 完整键说明、生效矩阵、系统属性、环境变量与排障见 docs/deployment/configuration.md
+// （发行包根目录 CONFIGURATION.md）。
+//
+// 生效方式（除另有说明外）：server.json 在 OWC 启动时读取，修改后需 bin/owc restart；
+// 运行期不热加载 server.json（WAF enabled/mode 的控制面覆盖见 conf/waf/state.json）。
+// ============================================================================
+{
+  "server": {
+    // 服务实例名（1..128 字符）；/api/v1/status 的 server 字段为 "<name>/<version>"。
+    "name": "OpenWeb Container",
+    // false：Server 响应头只显示 "OWC"（推荐生产）；true：显示 "OWC/<version>"。
+    "showServerInfo": false,
+    // true：诊断模式（等价 --debug；启动时把 logback root 级别临时切到 DEBUG，destroy 时恢复；脱敏 converter 仍生效；
+    //       错误页仍脱敏、不输出堆栈/详细错误页；owc check H-08 为 WARN；生产保持 false）。
+    "development": false,
+    // 优雅关闭最长等待秒数（0=立即；默认 30）。停接入 → 排空在途请求/异步 → 超时强制。
+    "shutdownGracePeriodSec": 30,
+    // PID 文件（相对 OWC_HOME 或绝对路径）；bin/owc / owc.ps1 的 start/stop/status/restart 读取。
+    "pidFile": "logs/owc.pid",
+    // TRACE 方法：false=返回 405 拒绝（默认）；true=允许 HttpServlet.doTrace 回显。
+    // 说明：安全响应头由容器强制输出（应用可 setHeader 覆盖）；静态目录列表仅由 DefaultServlet 每应用
+    //       listings/上下文属性控制（默认关闭）。原 server.securityHeaders / server.directoryListing 键已删除。
+    "allowTrace": false
+  },
+
+  // ==========================================================================
+  // 业务连接器：OWC 当前仅使用 connectors[0]（单业务连接器）；其它数组项不生效。
+  // ==========================================================================
+  "connectors": [
+    {
+      // 连接器名称（1..64 可打印 ASCII；启动日志/诊断用）。
+      "name": "http",
+      // 业务 HTTP 端口（0..65535；0=系统分配随机端口；管理台范围 1..65535）；--port N 可临时覆盖（重启恢复）。
+      "port": 8080,
+      // 绑定地址：0.0.0.0=所有网卡；仅本机用 127.0.0.1。
+      "bind": "0.0.0.0",
+      // 仅支持 "HTTP/1.1"；其它值启动 fail-fast。
+      "protocol": "HTTP/1.1",
+
+      // HTTP/2（h2c 升级与 TLS ALPN 自动可用；下面各项启动时读取）。
+      "http2": {
+        // 连接空闲超时（ms）：无活跃流且无待写字节 → GOAWAY(NO_ERROR) 并关闭；0=禁用。
+        // 缺省未配置时继承 limits.keepAliveTimeoutMs（默认 30000）。
+        "idleTimeoutMs": 30000,
+        // header list 上限（字节）：Σ(name+value+32)，含伪头；超限 431。
+        "maxHeaderListSize": 16384,
+        // 最大并发流（SETTINGS_MAX_CONCURRENT_STREAMS）；超限新流 RST_STREAM(REFUSED_STREAM)。
+        "maxConcurrentStreams": 128,
+        // 半开请求流读超时（ms）；<=0 禁用；检测粒度 limits.sweepIntervalMs。
+        "streamReadTimeoutMs": 30000
+      },
+
+      // HTTPS/TLS（默认不启用：keyStore 为空或省略即明文 HTTP）。
+      // 启用：keyStore 指向相对 OWC_HOME 的 PKCS12 文件（或绝对路径），并设置口令。
+      // 提示：生产建议显式配置 AEAD cipherSuites；不配置时 JDK 默认套件仍含 CBC 兼容套件。
+      "tls": {
+        "keyStore": "",
+        "keyStoreType": "PKCS12",
+        "keyStorePassword": "",
+        // 可选：私钥口令；null/省略/空串 ""/纯空白均回退 keyStorePassword；非空口令原样使用（不 trim）；
+        //       显式错误非空口令仍导致私钥初始化失败。推荐省略该键或用 "${ENV:NAME}"。
+        "keyPassword": null,
+        // 允许的 TLS 协议（仅 TLSv1.2 / TLSv1.3；源码默认顺序 ["TLSv1.3","TLSv1.2"]）。
+        "protocols": ["TLSv1.3", "TLSv1.2"],
+        // 可选：显式套件白名单；空数组=JDK 默认。
+        "cipherSuites": [],
+        // true：HTTPS 响应带 HSTS 头（Strict-Transport-Security）。
+        "hsts": false,
+        // 可选：mTLS（校验客户端证书）；clientAuth=none|want|need。
+        "trustStore": "",
+        "trustStoreType": "PKCS12",
+        "trustStorePassword": "",
+        "clientAuth": "none",
+        // 可选：SNI 多证书数组，每项 {host, keyStore, keyStoreType?, keyStorePassword, keyPassword?}。
+        // host 精确匹配优先，其次最左通配 *.example.com（仅一级子域）；未匹配→默认 tls.keyStore。
+        // 示例见 conf/examples/server.https.jsonc。
+        "sni": []
+      }
+    }
+  ],
+
+  // ==========================================================================
+  // 连接 / 线程 / 请求头 / 请求体限制（启动时读取）
+  // ==========================================================================
+  "limits": {
+    "maxConnections": 8192,
+    "acceptCount": 100,
+    // 工作线程上限（默认 128）；小响应高吞吐可 32–64（需补偿 maxQueueSize），阻塞型负载可 200。
+    "maxThreads": 128,
+    // 有界任务队列（默认 200；与 maxThreads=128 合计 328 在途受理容量）。
+    "maxQueueSize": 200,
+    // Poller 线程数；缺省=min(2, CPU)（至少 1）。
+    "pollerThreads": 2,
+    // 网络超时/清扫检查间隔（ms）。
+    "sweepIntervalMs": 5000,
+    "connectionTimeoutMs": 60000,
+    "keepAliveTimeoutMs": 30000,
+    "headerTimeoutMs": 20000,
+    "writeTimeoutMs": 60000,
+    "maxKeepAliveRequests": 100,
+    "maxRequestLineSize": 8192,
+    "maxHeaderSize": 16384,
+    "maxHeaderCount": 100,
+    // 请求体上限（字节；默认 10 MiB；大文件上传需调大）。
+    "maxRequestBodySize": 10485760
+  },
+
+  // engine.defaultHost 与 host.name 必须相同（单 Host 引擎；不一致启动失败）。
+  "engine": { "defaultHost": "localhost" },
+
+  // ==========================================================================
+  // Host / 应用部署（启动时读取）
+  // ==========================================================================
+  "host": {
+    "name": "localhost",
+    // 应用目录固定为 OWC_HOME/apps（host.appBase 键已删除；旧残留被忽略；OWC_HOST_APP_BASE 将触发
+    // Unrecognized OWC_* fail-fast）。管理 API 可手工部署 apps/ 之外的路径（运行期有效、重启不恢复）。
+    // true：按 deployCheckIntervalSec 轮询 apps/ 发现/增删/替换；false：仅启动时扫描一次。
+    "autoDeploy": true,
+    // 部署扫描间隔（秒；默认 10；缺键默认 10；显式值必须 1..3600 整数，越界/类型错启动 fail-fast；管理台范围 1..3600）。
+    "deployCheckIntervalSec": 10,
+    // 目录应用 reload-sensitive 文件变化是否自动 Context reload（不重启 OWC）。
+    // 缺省跟随 host.autoDeploy；显式 true/false 后独立。模板 server.json 未包含该键（示例值 true）；
+    // 用 OWC_HOST_RELOADABLE 覆盖前须先在 server.json 写出本键。详见 docs/deployment/configuration.md。
+    "reloadable": true,
+    // true=解压 WAR 到 work/deploy；false=以只读 zipfs 直接运行（packed）。
+    "unpackWars": true,
+    // WAR/注解/WebSocket 扫描条目上限与解压/扫描总字节上限（大型遗留 WAR 可调大）。
+    "maxEntries": 200000,
+    "maxExtractedBytes": 1073741824
+  },
+
+  // ==========================================================================
+  // 会话（Cookie / 超时 / 上限 / 持久化；启动时读取）
+  // web.xml <session-config> 显式值优先于 session.timeoutMin。
+  // ==========================================================================
+  "session": {
+    "cookieName": "JSESSIONID",
+    "timeoutMin": 30,
+    "httpOnly": true,
+    // Lax | Strict | None；SameSite=None 且未启用 TLS 时 owc check S-02 仅 WARN（不阻断 check/启动）。
+    "sameSite": "Lax",
+    "maxSessionsPerContext": 10000,
+    // memory（默认）| file（每 Context 文件，重启恢复）| jdbc（每 Context JDBC 表）。
+    "persistence": "memory",
+    // persistence=file 时的存储目录（相对 OWC_HOME；jdbc 时忽略）。
+    "storeDir": "work/sessions",
+    // persistence=jdbc 时启用（驱动 jar 由部署方提供到 lib/ 或 classpath）；url 必填。
+    // jdbc 连接失败/缺 url 时启动 fail-fast，不回退内存。
+    // 会话 ID 固定 SecureRandom（原 session.idGenerator 键已删除，不提供弱生成器开关）。
+    "jdbc": {
+      "url": "",
+      "user": "",
+      "password": "",
+      "table": "owc_sessions",
+      // true=启动时 CREATE TABLE IF NOT EXISTS；false=仅探测预建表。
+      "initSchema": true
+    }
+  },
+
+  // ==========================================================================
+  // 管理面（默认仅本机 127.0.0.1:9080；远程需 allowRemote=true + TLS）
+  // ==========================================================================
+  "management": {
+    "enabled": true,
+    "bind": "127.0.0.1",
+    "port": 9080,
+    // 仅接受 "token"（trim/忽略大小写）；none/off/其它值/类型错：启动 fail-fast + owc check M-02 ERROR；
+    // 不保留匿名模式（运行期恒要求 Bearer token 或 mTLS 客户端证书）。
+    "auth": "token",
+    // 用户库（name:roles:pbkdf2$...；由 owc-cli user-add 生成，权限 600）；管理台 schema 字段（保存时校验路径，
+    // 拒绝空/.. /相对越出 OWC_HOME）。
+    "usersFile": "conf/mgmt-users",
+    // 管理调用写 logs/audit.jsonl（健康检查不记审计）。
+    "audit": true,
+    "rateLimitPerSec": 10,
+    // 允许管理面绑定非回环地址（必须同时配置 management.tls；否则启动拒绝）。
+    "allowRemote": false,
+    // 管理面 TLS / mTLS（keyStore 为空则明文；远程必须启用）。
+    "tls": {
+      "keyStore": "",
+      "keyStoreType": "PKCS12",
+      "keyStorePassword": "",
+      // 可选：私钥口令；null/省略/空串/纯空白均回退 keyStorePassword；非空口令原样使用（不 trim）。
+      "keyPassword": null,
+      "hsts": false,
+      "trustStore": "",
+      "trustStoreType": "PKCS12",
+      "trustStorePassword": "",
+      "clientAuth": "none",
+      "protocols": ["TLSv1.3", "TLSv1.2"],
+      "cipherSuites": []
+    },
+    // 远程 JMX（RMI；默认关闭；独立于 management.enabled；全部键重启生效）。
+    // enabled=true 时 passwordFile 与 accessFile 必填；非回环 bind 必须 ssl=true。
+    "jmx": {
+      "enabled": false,
+      "bind": "127.0.0.1",
+      "port": 1099,
+      // 缺省=port+1（65535→65534）；必须与 port 不同。
+      "rmiPort": 1100,
+      // JDK 格式："user password" 每行一条 / "user readwrite|readonly" 每行一条。
+      "passwordFile": "",
+      "accessFile": "",
+      "ssl": false,
+      "keyStore": "",
+      "keyStoreType": "PKCS12",
+      "keyStorePassword": "",
+      // 可选：私钥口令；null/省略/空串/纯空白均回退 keyStorePassword；非空口令原样使用（不 trim）。
+      "keyPassword": null,
+      "trustStore": "",
+      "trustStoreType": "PKCS12",
+      "trustStorePassword": "",
+      // none | need（need 需 trustStore）。
+      "clientAuth": "none"
+    }
+  },
+
+  // ==========================================================================
+  // 访问日志（AccessLogValve；启动时读取；默认不轮转，rotateSizeMb>0 时按大小轮转）
+  // pattern：combined | clf | 自定义（%h %l %u %t %r %>s %s %b %D %T %m %U %q %H %{Header}i %{Header}o）。
+  // ==========================================================================
+  "accessLog": {
+    "enabled": true,
+    "pattern": "combined",
+    "dir": "logs",
+    // 可选（默认 0=关闭；单位 MiB；>0 启用；<0 启动 fail-fast；模板 server.json 未包含该键）。
+    "rotateSizeMb": 0,
+    // 可选（默认 5；范围 0..1000；0=不保留历史只留当前；<0/>1000 启动 fail-fast；模板未包含该键）。
+    "keepFiles": 5
+  },
+
+  // ==========================================================================
+  // 应用层 WAF（默认关闭；waf.enabled=false 且 response/csp 均关闭时不启用 WAF 管道；
+  // 运行期首次启用后 WafValve 常驻，关闭时按 runtime 早退、不摘除）。
+  // 除 enabled/mode 外启动装配时读取；enabled/mode 可经控制面即时切换并写 conf/waf/state.json。
+  // 规则/排除/blocklist 文件格式与热加载见 conf/waf/README.md。
+  // ==========================================================================
+  "waf": {
+    "enabled": false,
+    // off | detect | block（默认 detect）。
+    "mode": "detect",
+    // CRS Paranoia Level 1..4（越界夹到 1..4）。
+    "paranoiaLevel": 1,
+    // 入站异常分阈值（默认 5；累计 >= 阈值或 deny 规则命中 → block 模式阻断）。
+    "anomalyThreshold": 5,
+    // 引擎异常/超预算：open=放行（默认）；closed=拒绝。
+    "failMode": "open",
+    "rulesDir": "conf/waf",
+    // 内置规则集 owc-crs（CRS 4.25.2 + OWC 自研）；可用规则包名覆盖。
+    "ruleset": "owc-crs",
+    // 排除/白名单文件；留空=<rulesDir>/exclusions.json（随 rulesDir 变化）。
+    "exclusionsFile": "",
+    "defaultExclusions": true,
+    "maxInspectBodyBytes": 131072,
+    "maxArgs": 10000,
+    "scanBudgetMs": 50,
+    "maxInspectValueChars": 1024,
+    "ruleSoftTimeoutMs": 2,
+    "block": {
+      "status": 403,
+      // 可选自定义拦截页（HTML，<=64KiB）；空=内置最小页。
+      "responseFile": ""
+    },
+    // 命中/拦截加 X-OWC-WAF: detected|blocked 与 X-OWC-Request-Id。
+    "addHeader": true,
+    "log": {
+      "enabled": true,
+      "file": "logs/waf.log",
+      "includeQuery": false,
+      "includeBodyBytes": 0,
+      // 日志按大小轮转：单文件上限（默认 10 MiB）与保留份数（默认 5；0=不保留备份）。
+      "maxBytes": 10485760,
+      "keepFiles": 5
+    },
+    // CRS 运行时 TX 限额/开关（<=0 表示不写 TX；详见配置参考）。
+    "crs": {
+      "maxNumArgs": 255,
+      "argNameLength": 100,
+      "argLength": 400,
+      "totalArgLength": 64000,
+      "maxFileSize": 1048576,
+      "combinedFileSizes": 1048576,
+      "validateUtf8Encoding": false,
+      "xmlAttrInspect": true
+    },
+    // 登录撞库/暴力破解防护（默认关闭）。
+    "login": {
+      "enabled": false,
+      "paths": [],
+      "accountParams": ["account", "username", "loginName", "email", "mobile"],
+      "action": "block429",
+      "trustedProxies": [],
+      "stateMaxKeys": 100000,
+      "ip": {
+        "maxAttempts": 20,
+        "windowSeconds": 60,
+        "blockSeconds": 300,
+        "maxDistinctAccounts": 20,
+        "distinctWindowSeconds": 60
+      },
+      "account": {
+        "maxAttempts": 30,
+        "windowSeconds": 300,
+        "blockSeconds": 900,
+        "maxDistinctIps": 10,
+        "distinctWindowSeconds": 300
+      }
+    },
+    // 上传/木马检测（默认关闭）。
+    "upload": {
+      "enabled": false,
+      "paths": [],
+      "blockExtensions": [".jsp", ".jspx", ".jspf", ".php", ".php5", ".phtml", ".asp", ".aspx", ".ashx",
+        ".asmx", ".cgi", ".pl", ".py", ".rb", ".exe", ".dll", ".so", ".sh", ".bat", ".cmd",
+        ".ps1", ".vbs", ".jar", ".war", ".class", ".htaccess"],
+      "allowExtensions": [],
+      "contentSniff": true,
+      "webshellHeuristics": true
+    },
+    // 规则包自动更新（默认关闭；enabled 装配调度器，重启生效；失败固定保留旧版 + 人工 waf rollback，
+    // 原 waf.update.onFailure 键已删除/忽略）。
+    "update": {
+      "enabled": false,
+      "channel": "lts",
+      "feed": "owasp-crs",
+      "feedUrl": "",
+      "intervalHours": 24,
+      "autoApply": true,
+      "verify": "sha256",
+      "publicKey": "",
+      "maxPackageBytes": 10485760,
+      "keepVersions": 3,
+      "jitterSeconds": 300
+    },
+    // 响应侧检查（CRS 950–956 + 钓鱼检测 + CSP；默认关闭，可独立于 waf.enabled）。
+    "response": {
+      "enabled": false,
+      "crs": true,
+      "phishing": true,
+      "maxInspectBodyBytes": 65536,
+      "scanBudgetMs": 100,
+      // 流式响应 WAF 缓冲上限；缺省=max(1MiB, min(2*maxInspectBodyBytes, 64MiB))，并最终钳制到 [maxInspectBodyBytes, 64MiB]；
+      // 系统属性 owc.waf.response.maxBufferedBytes 仅在本键缺省时生效。
+      "maxBufferedBytes": 1048576,
+      "csp": { "enabled": false, "policy": "default-src 'self'", "reportOnly": true },
+      "allowedDomains": []
+    },
+    // 威胁情报 blocklist（数据文件格式见 conf/waf/README.md）。
+    "blocklist": { "enabled": false, "file": "conf/waf/blocklist.json" },
+    // 自动封禁（默认关闭）。
+    "autoban": {
+      "enabled": false,
+      "threshold": 5,
+      "windowSeconds": 60,
+      "banSeconds": 600,
+      "countInDetect": false,
+      "maxKeys": 50000
+    }
+  },
+
+  // ==========================================================================
+  // JSP（Deployer 启动时读取；jsp.development=true 时 JSP 请求时热编译）
+  // ==========================================================================
+  "jsp": {
+    "enabled": true,
+    "development": false,
+    // taglib 模式（R5/T3 起默认 true；显式 false 回退 legacy 0.8.x 行为）。
+    "taglib": {
+      "enabled": true,
+      "max-tld-bytes": 2097152,
+      "max-tags": 2000,
+      "max-depth": 64,
+      "max-body-bytes": 8388608
+    },
+    // EL 5.0（固定 Expressly；jsp.el.engine 已删除/无效）。
+    "el": {
+      "max-expression-length": 4096,
+      "deferred.enabled": true,
+      "static-access.enabled": true
+    }
+  },
+
+  // ==========================================================================
+  // WebSocket（容器启动时读取；<=0 的语义见配置参考）
+  // idleTimeoutMs：空闲达到阈值即直接 close 1001（容器不主动发 PING；应用可自行 sendPing）；任一入站帧刷新。
+  // ==========================================================================
+  "websocket": { "idleTimeoutMs": 60000, "maxMessageSize": 1048576 }
+}
+
+// ============================================================================
+// 不在本参考中直接列出的键 / 已废弃说明（详见 docs/deployment/configuration.md）：
+//   - accessLog.rotateSizeMb / accessLog.keepFiles：可选轮转键（见上）；模板 server.json 未包含，
+//     不在管理台 schema，owc check 不校验（启动校验为准）。注意与外部 logrotate 二选一。
+//   - monitor.*：明确不支持（已移出已知顶层键）；旧配置保留 monitor 段仅启动 WARN
+//     （Unknown top-level config key [monitor]）并忽略，不阻断。JMX 用 management.jmx.*、指标用 /api/v1/metrics。
+//   - 已删除键（旧配置残留被忽略，不阻断）：host.appBase、server.securityHeaders、server.directoryListing、
+//     session.idGenerator、waf.update.onFailure。
+//   - jsp.el.engine：已删除（EL 引擎固定 Expressly 5.0.0；旧配置残留被忽略）。
+//   - connectors[1+]：当前只使用 connectors[0]；不支持多业务连接器。
+//   - 系统属性（-D，不在 server.json）：owc.async.*、owc.http2.*、owc.multipart.*、owc.upgrade.*、
+//     owc.container.unloadDelayMs、owc.leakDetectIntervalMs、owc.crossContext、owc.waf.response.maxBufferedBytes、
+//     owc.waf.profile、owc.adminConsole.allowedHosts 等，完整列表见配置参考。
+//   - OWC_* 环境变量覆盖：只覆盖 server.json 中已存在的标量键；未知键/类型错启动失败。
+//   - ${ENV:NAME} 文本插值：配置中任意字符串可引用环境变量；缺失即失败。
+//   - 其余文件：conf/mgmt-users（user-add 生成）、conf/realm.properties（容器管理认证）、
+//     conf/waf/*（规则/排除/blocklist/state）、conf/service/*（服务样例）。
+// ============================================================================

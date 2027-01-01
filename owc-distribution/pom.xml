@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.openweb.owc</groupId>
+    <artifactId>owc-parent</artifactId>
+    <version>0.9.0</version>
+  </parent>
+  <artifactId>owc-distribution</artifactId>
+  <name>owc-distribution :: 发行装配</name>
+  <description>发行包装配：zip/tar 三平台安装包、启动脚本（sh/bat/ps1）、jpackage 安装器、Dockerfile、运维手册（Phase 8 交付）</description>
+  <dependencies>
+    <dependency>
+      <groupId>com.openweb.owc</groupId>
+      <artifactId>owc-bootstrap</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.openweb.owc</groupId>
+      <artifactId>owc-cli</artifactId>
+    </dependency>
+  </dependencies>
+
+  <!--
+    可选发行装配 profile（默认构建不激活，故 mvn -B clean verify 行为不变）：
+      mvn -B -DskipTests install -Pdist    推荐：依赖模块已 install 后，本模块 package 阶段装配发行包
+      mvn -B -o -pl owc-distribution -Pdist -DskipTests package   需本地仓库已有已安装的 0.8.6 模块
+    通过 maven-antrun-plugin 3.1.0（插件本体 ~/.m2 已有；其传递依赖 ant 1.10.12 / plexus-utils 3.4.1 本机原先
+    未缓存，首次 -Pdist 构建需联网下载一次，之后 `mvn -o -Pdist ...` 可离线）调用既有
+    scripts/build-distribution.py 的 no-build 模式；单一装配逻辑仍在 Python 脚本中
+    （zip/tar、内置 runtime、SHA256SUMS、ROOT.war 守卫）。
+    注：exec-maven-plugin 3.4.1 仅在根 pom pluginManagement 声明、本机 ~/.m2 无缓存，故未采用。
+    仅验证接线（不真正重建 dist）：追加 -Ddist.python=/bin/echo。
+  -->
+  <profiles>
+    <profile>
+      <id>dist</id>
+      <properties>
+        <dist.python>python3</dist.python>
+      </properties>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-antrun-plugin</artifactId>
+            <version>3.1.0</version>
+            <executions>
+              <execution>
+                <id>assemble-distribution</id>
+                <phase>package</phase>
+                <goals>
+                  <goal>run</goal>
+                </goals>
+                <configuration>
+                  <target>
+                    <exec executable="${dist.python}" failonerror="true" dir="${project.basedir}/..">
+                      <arg value="scripts/build-distribution.py"/>
+                      <arg value="--no-build"/>
+                    </exec>
+                  </target>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
+</project>

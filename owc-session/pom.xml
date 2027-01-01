@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.openweb.owc</groupId>
+    <artifactId>owc-parent</artifactId>
+    <version>0.9.0</version>
+  </parent>
+  <artifactId>owc-session</artifactId>
+  <name>owc-session :: 会话管理模块</name>
+  <description>会话管理：Session 创建/销毁/超时、Cookie 会话标识、持久化扩展（SessionStore SPI）、会话清理、会话安全控制（Phase 4/6 实现）</description>
+  <dependencies>
+    <dependency>
+      <groupId>com.openweb.owc</groupId>
+      <artifactId>owc-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>jakarta.servlet</groupId>
+      <artifactId>jakarta.servlet-api</artifactId>
+    </dependency>
+  </dependencies>
+</project>

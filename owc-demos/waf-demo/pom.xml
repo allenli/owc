@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.openweb.owc</groupId>
+    <artifactId>owc-demos</artifactId>
+    <version>0.9.0</version>
+  </parent>
+  <artifactId>waf-demo</artifactId>
+  <packaging>war</packaging>
+  <name>waf-demo :: OWC WAF 演示（CRS 规则 / 撞库 / 上传 / 响应侧 / 情报 / 自动封禁）</name>
+  <description>
+    OWC WAF（OWC-DESIGN-009）交互式演示 WAR：SQLi/XSS/路径穿越/命令注入/开放重定向探测、登录撞库、
+    上传木马、响应侧数据泄露/钓鱼、威胁情报 blocklist、自动封禁；展示 X-OWC-WAF 响应头 / logs/waf.log /
+    owc-cli waf 状态；内置演示配置片段与 blocklist 样例。仅依赖 jakarta.servlet-api（provided），
+    不引入额外第三方库。
+  </description>
+  <dependencies>
+    <dependency>
+      <groupId>jakarta.servlet</groupId>
+      <artifactId>jakarta.servlet-api</artifactId>
+      <scope>provided</scope>
+    </dependency>
+  </dependencies>
+</project>

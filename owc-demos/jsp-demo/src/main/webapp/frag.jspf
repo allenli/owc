@@ -1,0 +1,1 @@
+<b>FRAG(include 片段)</b> — who=<%= request.getParameter("who") %>; EL who=${param.who}; 2*3=${2 * 3}

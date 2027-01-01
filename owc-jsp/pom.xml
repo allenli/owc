@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.openweb.owc</groupId>
+    <artifactId>owc-parent</artifactId>
+    <version>0.9.0</version>
+  </parent>
+  <artifactId>owc-jsp</artifactId>
+  <name>owc-jsp :: JSP 扩展模块</name>
+  <description>JSP 扩展：JSP 文件识别、自研 JSP 编译（解析→代码生成→JDK javac）、编译缓存、运行时执行、错误定位（Phase 6 实现，边界见 servlet-compatibility.md）</description>
+  <dependencies>
+    <dependency>
+      <groupId>com.openweb.owc</groupId>
+      <artifactId>owc-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.openweb.owc</groupId>
+      <artifactId>owc-classloader</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>jakarta.servlet</groupId>
+      <artifactId>jakarta.servlet-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>jakarta.servlet.jsp</groupId>
+      <artifactId>jakarta.servlet.jsp-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>jakarta.el</groupId>
+      <artifactId>jakarta.el-api</artifactId>
+    </dependency>
+    <!-- EL 5.0 实现（JSP taglib/EL 函数/完整 EL）：EE4J Expressly（EPL-2.0 / GPL-2.0 w/ CPE） -->
+    <dependency>
+      <groupId>org.glassfish.expressly</groupId>
+      <artifactId>expressly</artifactId>
+    </dependency>
+  </dependencies>
+</project>

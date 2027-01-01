@@ -1,0 +1,19 @@
+// WAF 威胁情报 blocklist 示例（conf/waf/examples/blocklist.example.jsonc）
+// 用法：去注释后另存为 conf/waf/blocklist.json（严格 JSON），确保 waf.blocklist.enabled=true，
+//       再 `bin/owc-cli waf reload`。
+// 说明：
+//   - ips：客户端 IP（remoteAddr，不做 X-Forwarded-For）；支持 CIDR。
+//   - domains：Host 或 Referer 主机名（相等或子域）。
+//   - userAgents：UA 子串（不区分大小写）。
+//   - paths：请求路径正则 find。
+//   - hashes：请求体 SHA-256（64 位十六进制）。
+{
+  "version": 1,
+  "source": "internal-cti",
+  "updatedAt": "2026-12-30T00:00:00Z",
+  "ips": ["203.0.113.7", "198.51.100.0/24"],
+  "domains": ["phish.example", "malware.test"],
+  "userAgents": ["sqlmap", "masscan"],
+  "paths": ["^/wp-admin", "/phpmyadmin"],
+  "hashes": []
+}

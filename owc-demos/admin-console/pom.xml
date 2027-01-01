@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.openweb.owc</groupId>
+    <artifactId>owc-demos</artifactId>
+    <version>0.9.0</version>
+  </parent>
+  <artifactId>admin-console</artifactId>
+  <packaging>war</packaging>
+  <name>admin-console :: OWC 管理台（配置中心 / 即时操作 / 应用 / WAF / 日志）</name>
+  <description>
+    OWC 管理应用（构建产物 admin-console.war → 上下文 /admin-console/）：应用式 UI（与 ROOT 门户同一视觉体系）。
+    读取/校验/原子写入 conf/server.json；按「即时 / 重启」标注每项配置的生效方式；WAF 开关/模式/重载、
+    应用重载/卸载等即时操作经管理面 REST（Bearer token 代理）执行；读取 waf.log / audit.jsonl 尾部事件；
+    提供生效矩阵与帮助。仅依赖 jakarta.servlet-api（provided）+ jackson-databind（JSON）。
+  </description>
+  <dependencies>
+    <dependency>
+      <groupId>jakarta.servlet</groupId>
+      <artifactId>jakarta.servlet-api</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+    </dependency>
+  </dependencies>
+</project>

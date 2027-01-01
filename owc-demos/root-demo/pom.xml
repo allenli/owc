@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.openweb.owc</groupId>
+    <artifactId>owc-demos</artifactId>
+    <version>0.9.0</version>
+  </parent>
+  <artifactId>root-demo</artifactId>
+  <packaging>war</packaging>
+  <name>root-demo :: OWC 默认 ROOT 门户（欢迎 / 演示导航 / 使用说明）</name>
+  <description>
+    默认部署的 ROOT 应用（构建产物复制为 ROOT.war → 上下文 /）：OWC 软件介绍、演示应用导航与使用说明。
+    页面模板在 WEB-INF/owc-home.html（经 ServletContext.getResourceAsStream 读取）；/api/info 返回 JSON。
+  </description>
+  <dependencies>
+    <dependency>
+      <groupId>jakarta.servlet</groupId>
+      <artifactId>jakarta.servlet-api</artifactId>
+      <scope>provided</scope>
+    </dependency>
+  </dependencies>
+</project>

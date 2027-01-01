@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.openweb.owc</groupId>
+    <artifactId>owc-demos</artifactId>
+    <version>0.9.0</version>
+  </parent>
+  <artifactId>monitoring-demo</artifactId>
+  <packaging>war</packaging>
+  <name>monitoring-demo :: JavaMelody 服务器资源监控演示（被监控应用）</name>
+  <description>
+    在 OWC 上被 JavaMelody 监控的演示应用：javamelody-core 的 web-fragment 自动注册 MonitoringFilter，
+    提供 /monitoring 仪表盘（JVM 内存/CPU/线程/HTTP 请求/会话/错误），以及 /work、/alloc、/error、/session
+    等可压测端点。配合 JavaMelody collector-server WAR 可验证集中监控（collector 聚合）。
+  </description>
+  <dependencies>
+    <dependency>
+      <groupId>jakarta.servlet</groupId>
+      <artifactId>jakarta.servlet-api</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>net.bull.javamelody</groupId>
+      <artifactId>javamelody-core</artifactId>
+    </dependency>
+  </dependencies>
+</project>

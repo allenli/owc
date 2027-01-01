@@ -1,0 +1,4 @@
+# Default owners for the public OWC repository.
+# The maintainer handle is the staging default; confirm the final public owner
+# and team before the public launch.
+* @allenli

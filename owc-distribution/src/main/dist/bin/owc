@@ -1,0 +1,236 @@
+#!/bin/sh
+# OWC launcher / service helper (POSIX sh)
+#
+# Usage:  owc [run|start|stop|restart|status|check|init|version|help] [options...]
+#   run      前台运行（Ctrl+C 优雅退出；systemd/launchd/docker 入口）
+#   start    后台启动（PID 写入 server.pidFile，默认 logs/owc.pid）
+#   stop     优雅停止（SIGTERM；最多等待 60s）
+#   restart  stop + start
+#   status   查看运行状态（0=运行中，3=未运行）
+#   check    运行安全配置检查（= owc-cli check --baseDir $OWC_HOME）
+#   init     生成最小 Maven WAR 工程（= owc-cli init；详见 owc-cli init --help）
+#   version  显示版本
+#   runtime  显示实际使用的 Java 运行时（bundled=runtime/ 或 external）与版本
+#   help     显示帮助
+#
+# 运行时（无需系统 JDK / JAVA_HOME / PATH）：
+#   1) $OWC_HOME/runtime/bin/java  ← 发行包内置精简运行时（jlink；默认优先）
+#   2) OWC_JAVA_HOME（可选，显式指定外部 JDK/JRE 21+ 覆盖内置）
+#   3) JAVA_HOME → PATH 中的 java（兼容旧部署/未内置运行时的平台）
+# 环境变量：OWC_JAVA_HOME（可选）、JAVA_OPTS、OWC_HOME（默认本脚本上级目录）
+set -u
+
+SELF_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+OWC_HOME=${OWC_HOME:-$(CDPATH= cd -- "$SELF_DIR/.." && pwd)}
+if [ -n "${OWC_JAVA_HOME:-}" ] && [ -x "$OWC_JAVA_HOME/bin/java" ]; then
+  JAVA_BIN="$OWC_JAVA_HOME/bin/java"
+elif [ -x "$OWC_HOME/runtime/bin/java" ]; then
+  JAVA_BIN="$OWC_HOME/runtime/bin/java"
+elif [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/java" ]; then
+  JAVA_BIN="$JAVA_HOME/bin/java"
+else
+  JAVA_BIN=$(command -v java 2>/dev/null || true)
+fi
+if [ -z "$JAVA_BIN" ] || [ ! -x "$JAVA_BIN" ]; then
+  echo "owc: no Java runtime found (bundled runtime missing at $OWC_HOME/runtime)." >&2
+  echo "     Re-install the full distribution (with runtime/) or set OWC_JAVA_HOME / JAVA_HOME to a JDK/JRE 21+." >&2
+  exit 1
+fi
+MAIN_CLASS=com.openweb.owc.bootstrap.Bootstrap
+PID_FILE="$OWC_HOME/logs/owc.pid"
+# 2026-12-26 第五轮：记录上次 start 实际写入的 PID 文件路径（server.pidFile 改动后、重启前仍能 stop/status 到旧实例）
+PID_POINTER="$OWC_HOME/logs/owc.pid.path"
+LOG_FILE="$OWC_HOME/logs/owc.log"
+CONSOLE_FILE="$OWC_HOME/logs/console.out"
+JAVA_OPTS=${JAVA_OPTS:-}
+
+# 2026-12-26 第五轮：server.pidFile（server.json；相对 OWC_HOME 或绝对路径；默认 logs/owc.pid）。
+# --config FILE（start/stop/status/restart 均可传；相对路径先按 OWC_HOME 再按当前目录解析）指定配置；
+# 用 sed 读取 JSON 中的 "pidFile" 字符串（无 jq/python 依赖；缺失/空 → 默认）。
+resolve_pid_file() {
+  PID_FILE="$OWC_HOME/logs/owc.pid"
+  cfg="$OWC_HOME/conf/server.json"
+  want=0
+  for arg in "$@"; do
+    if [ "$want" = "1" ]; then
+      cfg="$arg"
+      want=0
+      continue
+    fi
+    case "$arg" in
+      --config=*) cfg="${arg#--config=}" ;;
+      --config) want=1 ;;
+    esac
+  done
+  case "$cfg" in
+    /*) ;;
+    *) if [ -f "$OWC_HOME/$cfg" ]; then cfg="$OWC_HOME/$cfg"; else cfg="$PWD/$cfg"; fi ;;
+  esac
+  if [ -f "$cfg" ]; then
+    rel=$(sed -n 's/.*"pidFile"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$cfg" 2>/dev/null | head -n 1 | tr -d '\r')
+    if [ -n "$rel" ]; then
+      case "$rel" in
+        /*) PID_FILE="$rel" ;;
+        *) PID_FILE="$OWC_HOME/$rel" ;;
+      esac
+    fi
+  fi
+}
+
+usage() {
+  cat <<EOF
+OpenWeb Container (OWC) launcher
+Usage: owc <command> [options]
+
+Commands:
+  run [options]        Run in foreground (systemd/launchd/docker entrypoint)
+  start [options]      Start in background (pid -> server.pidFile, default logs/owc.pid)
+  stop                 Graceful stop (SIGTERM, wait up to 60s)
+  restart [options]    stop + start
+  status               Show process status (exit 0=running, 3=stopped)
+  check                Run security config check (owc-cli check)
+  init [<app>] [opts]  Scaffold a Maven WAR project (owc-cli init; see 'owc-cli init --help')
+  version              Print version
+  runtime              Show the Java runtime in use (bundled runtime/ or external) + version
+  help                 Show this help
+
+Options are passed to the bootstrap (e.g. --port 8080 --config FILE --debug).
+Runtime: bundled runtime/ (default) > OWC_JAVA_HOME > JAVA_HOME > PATH java 21+.
+Environment: OWC_JAVA_HOME (optional override), JAVA_OPTS, OWC_HOME (default: parent of bin/).
+EOF
+}
+
+running_pid() {
+  if [ -f "$PID_FILE" ]; then
+    pid=$(cat "$PID_FILE" 2>/dev/null || true)
+    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+      echo "$pid"
+      return 0
+    fi
+  fi
+  # server.pidFile 改动（重启生效）后：按上次 start 记录的生效路径兜底定位仍在运行的实例
+  if [ -f "$PID_POINTER" ]; then
+    pfile=$(cat "$PID_POINTER" 2>/dev/null || true)
+    if [ -n "$pfile" ] && [ "$pfile" != "$PID_FILE" ] && [ -f "$pfile" ]; then
+      pid=$(cat "$pfile" 2>/dev/null || true)
+      if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+        echo "$pid"
+        return 0
+      fi
+    fi
+  fi
+  return 1
+}
+
+cmd=${1:-run}
+[ $# -gt 0 ] && shift
+
+case "$cmd" in
+  run)
+    cd "$OWC_HOME" || exit 1
+    # shellcheck disable=SC2086
+    exec "$JAVA_BIN" $JAVA_OPTS -Dowc.home="$OWC_HOME" -cp "$OWC_HOME/lib/*" "$MAIN_CLASS" --baseDir "$OWC_HOME" "$@"
+    ;;
+  start)
+    resolve_pid_file "$@"
+    mkdir -p "$OWC_HOME/logs"
+    pid_dir=$(dirname "$PID_FILE")
+    [ -d "$pid_dir" ] || mkdir -p "$pid_dir" 2>/dev/null || true
+    if pid=$(running_pid); then
+      echo "owc: already running (pid $pid)"
+      exit 0
+    fi
+    cd "$OWC_HOME" || exit 1
+    if [ -f "$LOG_FILE" ]; then
+      lines_before=$(wc -l < "$LOG_FILE" 2>/dev/null || echo 0)
+    else
+      lines_before=0
+    fi
+    # shellcheck disable=SC2086
+    nohup "$JAVA_BIN" $JAVA_OPTS -Dowc.home="$OWC_HOME" -cp "$OWC_HOME/lib/*" "$MAIN_CLASS" --baseDir "$OWC_HOME" "$@" \
+      >> "$CONSOLE_FILE" 2>&1 &
+    pid=$!
+    echo "$pid" > "$PID_FILE"
+    printf '%s\n' "$PID_FILE" > "$PID_POINTER" 2>/dev/null || true
+    i=0
+    while [ "$i" -lt 120 ]; do
+      if ! kill -0 "$pid" 2>/dev/null; then
+        echo "owc: failed to start (see $OWC_HOME/logs/startup-failure.log and $LOG_FILE)" >&2
+        rm -f "$PID_FILE"
+        exit 1
+      fi
+      if tail -n +$((lines_before + 1)) "$LOG_FILE" 2>/dev/null | grep -q 'started in'; then
+        echo "owc: started (pid $pid)"
+        exit 0
+      fi
+      sleep 0.25
+      i=$((i + 1))
+    done
+    echo "owc: still starting after 30s (pid $pid); check $LOG_FILE; run 'owc status' / 'owc stop'" >&2
+    exit 1
+    ;;
+  stop)
+    resolve_pid_file "$@"
+    pid=$(running_pid) || { echo "owc: not running"; rm -f "$PID_FILE" "$PID_POINTER"; exit 0; }
+    kill -TERM "$pid" 2>/dev/null || true
+    i=0
+    while kill -0 "$pid" 2>/dev/null && [ "$i" -lt 120 ]; do
+      sleep 0.5
+      i=$((i + 1))
+    done
+    if kill -0 "$pid" 2>/dev/null; then
+      echo "owc: did not stop within 60s; sending SIGKILL" >&2
+      kill -KILL "$pid" 2>/dev/null || true
+    fi
+    rm -f "$PID_FILE"
+    if [ -f "$PID_POINTER" ]; then
+      pf=$(cat "$PID_POINTER" 2>/dev/null || true)
+      [ -n "$pf" ] && rm -f "$pf"
+      rm -f "$PID_POINTER"
+    fi
+    echo "owc: stopped"
+    ;;
+  restart)
+    "$0" stop "$@"
+    "$0" start "$@"
+    ;;
+  status)
+    resolve_pid_file "$@"
+    if pid=$(running_pid); then
+      echo "owc: running (pid $pid, home $OWC_HOME)"
+      exit 0
+    fi
+    echo "owc: not running"
+    exit 3
+    ;;
+  check)
+    exec "$OWC_HOME/bin/owc-cli" check --baseDir "$OWC_HOME" "$@"
+    ;;
+  init)
+    exec "$OWC_HOME/bin/owc-cli" init "$@"
+    ;;
+  version|--version)
+    if [ -f "$OWC_HOME/VERSION" ]; then
+      cat "$OWC_HOME/VERSION"
+    else
+      echo "OWC (unknown version)"
+    fi
+    ;;
+  runtime|java)
+    echo "java: $JAVA_BIN"
+    if [ "$JAVA_BIN" = "$OWC_HOME/runtime/bin/java" ]; then
+      echo "runtime: bundled ($OWC_HOME/runtime)"
+    else
+      echo "runtime: external ($JAVA_BIN)"
+    fi
+    "$JAVA_BIN" -version 2>&1
+    ;;
+  help|--help|-h)
+    usage
+    ;;
+  *)
+    echo "owc: unknown command '$cmd'" >&2
+    usage >&2
+    exit 2
+    ;;
+esac

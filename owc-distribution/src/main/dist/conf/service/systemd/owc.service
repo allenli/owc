@@ -1,0 +1,38 @@
+[Unit]
+Description=OpenWeb Container (OWC) Java Web Container
+Documentation=https://github.com/allenli/owc
+After=network-online.target
+Wants=network-online.target
+# 部署注意（2026-12-29 实机验证）：
+#   - 按下方路径部署到 /opt/owc，并把属主改为运行用户（如 chown -R owc:owc /opt/owc）；
+#   - RHEL / AlmaLinux 等开启 SELinux 时不要从 /home 下运行本服务（init_t 无权执行
+#     user_home_t，会以 status=203/EXEC 反复失败）；部署到 /opt/owc 后执行
+#     `restorecon -R /opt/owc`，使上下文为 usr_t。
+
+[Service]
+Type=simple
+User=owc
+Group=owc
+WorkingDirectory=/opt/owc
+Environment=JAVA_HOME=/usr/lib/jvm/java-21-openjdk
+# 含空格的环境变量赋值必须整体加引号；否则 systemd 只取第一个词（-Xmx512m 被忽略并告警）。
+Environment="JAVA_OPTS=-Xms256m -Xmx512m"
+# 前台运行（SIGTERM 触发优雅关闭；由 systemd 传递）
+ExecStart=/opt/owc/bin/owc run
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+# JVM 收到 SIGTERM 后以 143 退出（JVM 约定，即使 shutdown hook 正常完成优雅关闭）；不声明时
+# systemctl stop 后 `systemctl is-active` 会显示 failed。143 视为正常停止。
+SuccessExitStatus=143
+TimeoutStopSec=40
+LimitNOFILE=65536
+# 安全加固（按需）
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/opt/owc/logs /opt/owc/work /opt/owc/temp /opt/owc/apps
+
+[Install]
+WantedBy=multi-user.target

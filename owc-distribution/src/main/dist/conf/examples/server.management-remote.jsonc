@@ -1,0 +1,51 @@
+// 远程管理面 + mTLS + 远程 JMX 示例片段（conf/examples/server.management-remote.jsonc）
+// 用法：把下面 management 段合并到 conf/server.json 的 management；按实际主机/文件/口令修改。
+// 安全：管理面默认仅绑 127.0.0.1；非回环必须 allowRemote=true 且配置 management.tls（否则启动拒绝）。
+// 需要：keystore（服务端证书）/ 可选 trustStore（mTLS）/ JMX passwordFile+accessFile（JDK 文本格式）。
+// 自检：bin/owc check；重启生效（JMX 独立于 management.enabled；JMX 的 enabled 在启动时校验）。
+{
+  "management": {
+    "enabled": true,
+    // 远程访问需绑定非回环地址 + TLS；生产建议用防火墙/内网白名单限制来源。
+    "bind": "0.0.0.0",
+    "port": 9443,
+    "allowRemote": true,
+    "auth": "token",
+    "usersFile": "conf/mgmt-users",
+    "audit": true,
+    "rateLimitPerSec": 10,
+    "tls": {
+      "keyStore": "conf/mgmt-keystore.p12",
+      "keyStoreType": "PKCS12",
+      "keyStorePassword": "${ENV:OWC_MGMT_KEYSTORE_PASSWORD}",
+      "keyPassword": "${ENV:OWC_MGMT_KEYSTORE_PASSWORD}",
+      "protocols": ["TLSv1.3", "TLSv1.2"],
+      // mTLS：证书 subject CN 映射到 conf/mgmt-users 的用户名（角色沿用该用户）。
+      "trustStore": "conf/mgmt-client-trust.p12",
+      "trustStoreType": "PKCS12",
+      "trustStorePassword": "${ENV:OWC_MGMT_TRUSTSTORE_PASSWORD}",
+      "clientAuth": "need",
+      "hsts": true
+    },
+    // 远程 JMX（RMI）。默认关闭；启用后密码/访问文件认证强制（无匿名）；
+    // 非回环 bind 必须 ssl=true；clientAuth=none|need（need 需 trustStore）。
+    "jmx": {
+      "enabled": false,
+      "bind": "127.0.0.1",
+      "port": 1099,
+      "rmiPort": 1100,
+      "passwordFile": "conf/jmx-password",
+      "accessFile": "conf/jmx-access",
+      "ssl": false,
+      "keyStore": "",
+      "keyStoreType": "PKCS12",
+      // ssl=false 时以下 TLS 字段不生效；启用 ssl=true 时请填写口令。
+      // 注意：keyPassword 省略/null/空串/纯空白均回退 keyStorePassword（推荐省略该键或用环境变量）；非空口令原样使用、不 trim。
+      "keyStorePassword": "",
+      "trustStore": "",
+      "trustStoreType": "PKCS12",
+      "trustStorePassword": "",
+      "clientAuth": "none"
+    }
+  }
+}

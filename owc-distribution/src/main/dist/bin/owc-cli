@@ -1,0 +1,29 @@
+#!/bin/sh
+# OWC CLI launcher: health/status/apps/deploy/reload/undeploy/shutdown/check/user-add/init/jspc/waf/version/help
+# Usage: owc-cli <command> [options]
+set -u
+SELF_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+OWC_HOME=${OWC_HOME:-$(CDPATH= cd -- "$SELF_DIR/.." && pwd)}
+# 运行时：内置 runtime/ 优先（无需系统 JDK）；OWC_JAVA_HOME 覆盖；其次 JAVA_HOME / PATH。
+if [ -n "${OWC_JAVA_HOME:-}" ] && [ -x "$OWC_JAVA_HOME/bin/java" ]; then
+  JAVA_BIN="$OWC_JAVA_HOME/bin/java"
+elif [ -x "$OWC_HOME/runtime/bin/java" ]; then
+  JAVA_BIN="$OWC_HOME/runtime/bin/java"
+elif [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/java" ]; then
+  JAVA_BIN="$JAVA_HOME/bin/java"
+else
+  JAVA_BIN=$(command -v java 2>/dev/null || true)
+fi
+if [ -z "$JAVA_BIN" ] || [ ! -x "$JAVA_BIN" ]; then
+  echo "owc-cli: no Java runtime found (bundled runtime missing at $OWC_HOME/runtime)." >&2
+  echo "         Re-install the full distribution or set OWC_JAVA_HOME / JAVA_HOME to a JDK/JRE 21+." >&2
+  exit 1
+fi
+# owc-cli 的 --baseDir 默认是当前目录（user-add/check/deploy 等相对路径）：与 .deb/.pkg/RPM wrapper 一致，
+# 先切到 OWC_HOME 再执行（调用方显式 --baseDir / 绝对路径不受影响）。
+# init 的默认目标/--dir 相对路径按「调用方当前目录」解析：先记下调用方 cwd，经 -Dowc.cwd 传给 CLI。
+# 注意：变量不要用 OWC_ 前缀（OWC_* 环境变量会被配置加载器当覆盖键；此 shell 变量未 export，但仍避免误用）。
+CALLER_CWD=$(pwd)
+cd "$OWC_HOME" || exit 1
+# shellcheck disable=SC2086
+exec "$JAVA_BIN" ${JAVA_OPTS:-} -Dowc.home="$OWC_HOME" -Dowc.cwd="$CALLER_CWD" -cp "$OWC_HOME/lib/*" com.openweb.owc.cli.CliMain "$@"

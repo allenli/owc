@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OWC WAF 演示 — waf-demo</title>
+<style>
+  :root{color-scheme:dark}
+  body{font-family:-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;margin:0;background:#0b1220;color:#e2e8f0;line-height:1.65}
+  .wrap{max-width:1040px;margin:0 auto;padding:26px}
+  h1{font-size:28px;margin:6px 0 4px} h2{font-size:20px;margin:0 0 10px} h3{font-size:16px;margin:18px 0 6px}
+  a{color:#7dd3fc} code{background:#0f172a;border:1px solid #1e293b;padding:1px 5px;border-radius:4px;font-size:.92em}
+  pre{background:#0f172a;border:1px solid #1e293b;padding:12px;border-radius:8px;overflow:auto;font-size:12.5px;white-space:pre-wrap;word-break:break-word}
+  .card{background:#111c33;border:1px solid #24324d;border-radius:12px;padding:18px 20px;margin:16px 0}
+  .muted{color:#94a3b8;font-size:14px}
+  .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:13px;background:#1e3a5f;color:#bfdbfe;margin-right:6px}
+  .badge.off{background:#3b1f1f;color:#fecaca}
+  button{cursor:pointer;background:#2563eb;border:0;color:#fff;padding:7px 12px;border-radius:7px;margin:3px}
+  button.alt{background:#475569} button.warn{background:#b45309}
+  button:hover{filter:brightness(1.12)}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  td,th{border:1px solid #24324d;padding:5px 7px;text-align:left;vertical-align:top}
+  th{background:#0f172a;color:#cbd5e1}
+  .ok{color:#86efac;font-weight:600} .bad{color:#fca5a5;font-weight:600}
+  ul{margin:6px 0 6px 18px;padding:0} li{margin:2px 0}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:820px){.cols{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="muted"><a href="/">← OWC 首页</a> · <a href="{{contextPath}}/status">/status</a> · <a href="{{contextPath}}/events">/events</a></p>
+  <h1>OWC WAF 演示 <span class="muted" style="font-size:15px">waf-demo.war → {{contextPath}}/</span></h1>
+  <p>
+    <span class="badge" id="waf-badge">WAF 状态：{{wafState}}（来源 {{wafSource}}）</span>
+    <span class="badge">waf.log 事件：{{wafEvents}} 条</span>
+    <span class="badge">Java {{javaVersion}}</span>
+  </p>
+  <p class="muted">OWC 内置 WAF（OWC-DESIGN-009）：OWASP CRS 4.25.2 规则内容 + 自研 SQLi/XSS 启发式 + 登录撞库 + 上传/木马 + 规则自动更新 + 响应侧 CRS 950–956 / 钓鱼检测 / CSP + 威胁情报 + 自动封禁。本应用只做<b>演示</b>：回显参数、模拟响应，不执行任何危险操作。</p>
+
+  <div class="card">
+    <h2>① 先启用 WAF（默认 <code>waf.enabled=false</code>）</h2>
+    <p class="muted">发行包默认关闭 WAF；本演示页在 WAF 关闭时也能打开（探测请求将全部 200 且没有 <code>X-OWC-WAF</code> 头）。启用方式（二选一）：</p>
+    <ul>
+      <li><b>运行期切换（无需重启，推荐先做）</b>：<code>bin/owc-cli waf enable</code>；<code>bin/owc-cli waf mode block</code>（阻断）或 <code>mode detect</code>（只记录）；<code>bin/owc-cli waf status</code> 查看。持久化在 <code>conf/waf/state.json</code>，<code>bin/owc-cli waf reset</code> 清除。</li>
+      <li><b>配置默认值</b>：编辑 <code>conf/server.json</code> 的 <code>waf</code> 段：<code>"enabled": true, "mode": "detect"</code>，然后 <code>bin/owc restart</code>。</li>
+    </ul>
+    <p class="muted">登录撞库 / 上传木马 / 响应侧 / 威胁情报 / 自动封禁需要下列子段（<code>waf.login</code>、<code>waf.upload</code>、<code>waf.response</code>、<code>waf.blocklist</code>、<code>waf.autoban</code>）：把下方“演示配置片段”合并进 <code>conf/server.json</code> 的 <code>waf</code> 段，把 blocklist 样例保存为 <code>conf/waf/blocklist.json</code>，再 <code>bin/owc restart</code>。</p>
+    <p class="muted">说明：演示设 <code>anomalyThreshold: 3</code>，让单条规则即可达阈值：开放重定向 980030（WARNING=3 分）与响应侧目录列表 950130（ERROR=4 分）在 block 模式下都会直接阻断。默认阈值 5 时，这类单条命中只会记录（detect 有效，block 不拦），需要多条规则累加或调低阈值（生产请按误报评估谨慎调整）。</p>
+  </div>
+
+  <div class="card">
+    <h2>② 一键探测（请求侧规则 / 响应侧 / blocklist）</h2>
+    <p class="muted">点击按钮用 <code>fetch</code> 发请求，结果表显示 HTTP 状态码、<code>X-OWC-WAF</code> 响应头、<code>X-OWC-Request-ID</code> 与响应摘要。WAF 关闭时全部 200；detect → 200 + <code>detected</code>；block → 403 + <code>blocked</code>。</p>
+    <div>
+      <button onclick="probe('正常请求 /benign', '/benign')">正常请求 /benign</button>
+      <button class="warn" onclick="probe('SQL 注入 id', '/sqli?id=' + encodeURIComponent(\"1' OR '1'='1\"))">SQL 注入（id）</button>
+      <button class="warn" onclick="probe('XSS q', '/xss?q=' + encodeURIComponent('<script>alert(1)</script>'))">XSS（q）</button>
+      <button class="warn" onclick="probe('路径穿越 file', '/traversal?file=' + encodeURIComponent('../../../../etc/passwd'))">路径穿越（file）</button>
+      <button class="warn" onclick="probe('命令注入 cmd', '/rce?cmd=' + encodeURIComponent(';cat /etc/passwd'))">命令注入（cmd）</button>
+      <button class="warn" onclick="probe('开放重定向 next', '/redirect?next=' + encodeURIComponent('https://evil.example/phish'))">开放重定向（next）</button>
+      <button class="warn" onclick="probe('响应侧：目录列表泄露 /leak', '/leak')">响应侧：目录列表 /leak（950130）</button>
+      <button class="warn" onclick="probe('响应侧：钓鱼表单 /phish', '/phish')">响应侧：钓鱼表单 /phish（991201）</button>
+      <button class="warn" onclick="probe('blocklist 路径 /blocked-path', '/blocked-path')">blocklist 路径 /blocked-path（991004）</button>
+    </div>
+    <h3>登录撞库 / 上传木马（需先启用对应子段）</h3>
+    <div>
+      <button class="warn" onclick="loginLoop()">模拟撞库：连发 7 次 POST /login（第 6 次起 429 + Retry-After）</button>
+      <button class="warn" onclick="upload('shell.jsp', '<%= Runtime.getRuntime().exec(\"id\") %>')">上传 shell.jsp（内存构造）</button>
+      <button class="alt" onclick="upload('note.txt', 'hello owc waf')">上传 note.txt（正常）</button>
+    </div>
+    <h3>结果</h3>
+    <table>
+      <thead><tr><th>场景</th><th>HTTP</th><th>X-OWC-WAF</th><th>X-OWC-Request-ID</th><th>摘要 / 说明</th></tr></thead>
+      <tbody id="probe-body"><tr><td colspan="5" class="muted">（尚无；点击上面的按钮）</td></tr></tbody>
+    </table>
+    <p class="muted">原始入口（可直接 curl）：<code>{{contextPath}}/sqli?id=…</code>、<code>{{contextPath}}/xss?q=…</code>、<code>{{contextPath}}/traversal?file=…</code>、<code>{{contextPath}}/rce?cmd=…</code>、<code>{{contextPath}}/redirect?next=…</code>、<code>{{contextPath}}/login</code>（POST 表单 account/password）、<code>{{contextPath}}/upload</code>（POST multipart file）、<code>{{contextPath}}/leak</code>、<code>{{contextPath}}/phish</code>、<code>{{contextPath}}/benign</code>、<code>{{contextPath}}/blocked-path</code>、<code>{{contextPath}}/status</code>、<code>{{contextPath}}/events</code>。</p>
+  </div>
+
+  <div class="cols">
+    <div class="card">
+      <h2>③ 演示配置片段（conf/server.json → waf 段）</h2>
+      <p class="muted">把下面内容合并进 <code>conf/server.json</code> 现有 <code>waf</code> 段（或整体作为 <code>waf</code> 的值），<code>bin/owc restart</code> 生效。示例先设 <code>mode: detect</code>（观察）；确认无业务误报后改 <code>block</code>。</p>
+      <pre id="cfg-snippet">{{configSnippet}}</pre>
+      <h3>blocklist 样例 → <code>conf/waf/blocklist.json</code></h3>
+      <p class="muted">命中 <code>userAgents</code>（UA 子串）或 <code>paths</code>（路径正则）→ 403，ruleFamily=THREAT（991003/991004）。用 <code>curl -A 'OWC-WAF-Demo-Bot' …/benign</code> 或访问 <code>/blocked-path</code> 验证。</p>
+      <pre id="bl-snippet">{{blocklistSnippet}}</pre>
+    </div>
+    <div class="card">
+      <h2>④ 观测方式</h2>
+      <ul>
+        <li><b>响应头</b>：<code>X-OWC-WAF: detected|blocked</code>、<code>X-OWC-Request-ID</code>（自研规则/防护类命中时）；响应侧命中在响应生成后追加。</li>
+        <li><b>事件日志</b>：<code>logs/waf.log</code>（JSONL：requestId / clientIp / method / path / action / mode / ruleId / ruleFamily / severity / msg / score / phase / matchedVar；默认不记 query/body）。</li>
+        <li><b>本地查看</b>：<button class="alt" onclick="loadStatus()">刷新 /status</button> <button class="alt" onclick="loadEvents()">查看 /events（最近 20 条）</button></li>
+        <li><b>CLI / 管理面</b>：<code>bin/owc-cli waf status</code>、<code>bin/owc-cli waf rules --detail</code>、<code>bin/owc-cli waf test --path …</code>；管理面 <code>GET /api/v1/waf/status</code>、<code>/api/v1/waf/rules?detail=1</code>（需 token）。</li>
+        <li><b>规则统计</b>：included 491（CRS 请求侧 + 响应侧 950–956 + OWC 自研）、skipped 60；<code>owc-cli waf verify</code> 可离线校验。</li>
+      </ul>
+      <h3>/status</h3>
+      <pre id="status-out">（点击“刷新 /status”）</pre>
+      <h3>/events（最近 20 条 waf.log）</h3>
+      <pre id="events-out">（点击“查看 /events”）</pre>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>⑤ 场景 ↔ 规则 / 期望对照</h2>
+    <table>
+      <thead><tr><th>场景</th><th>触发方式</th><th>规则（ruleId / ruleFamily）</th><th>block 模式期望</th></tr></thead>
+      <tbody>
+        <tr><td>SQL 注入</td><td><code>/sqli?id=1' OR '1'='1</code></td><td>CRS 942xxx（942）；OWC 980002 @owcSqli</td><td>403（detect：200 + detected）</td></tr>
+        <tr><td>XSS</td><td><code>/xss?q=&lt;script&gt;alert(1)&lt;/script&gt;</code></td><td>CRS 941xxx；OWC 980012 @owcXss</td><td>403</td></tr>
+        <tr><td>路径穿越 / LFI</td><td><code>/traversal?file=../../../../etc/passwd</code></td><td>CRS 930xxx（930）</td><td>403</td></tr>
+        <tr><td>命令注入 / RCE</td><td><code>/rce?cmd=;cat /etc/passwd</code></td><td>CRS 932xxx（932）</td><td>403</td></tr>
+        <tr><td>开放重定向</td><td><code>/redirect?next=https://evil.example/phish</code></td><td>OWC 980030（OWC；WARNING=3 分 → 需 anomalyThreshold ≤ 3，演示设 3）</td><td>403</td></tr>
+        <tr><td>登录撞库 / 暴力破解</td><td><code>POST /login</code>（account=demo&amp;password=wrong）连发</td><td>LOGIN 990101（IP 速率）/ 990105（封禁中）</td><td>第 6 次起 429 + <code>Retry-After</code>（waf.login.action=block429）</td></tr>
+        <tr><td>上传木马</td><td><code>POST /upload</code> multipart，filename=<code>shell.jsp</code></td><td>UPLOAD 990201（扩展名）/ 990205（webshell 启发式）</td><td>403</td></tr>
+        <tr><td>响应侧数据泄露</td><td><code>/leak</code>（模拟目录列表）</td><td>CRS 950130（950；ERROR=4 分 → 需 anomalyThreshold ≤ 4，演示设 3）</td><td>403（响应被替换为阻断页）</td></tr>
+        <tr><td>响应侧钓鱼</td><td><code>/phish</code>（外域 &lt;form action&gt;）</td><td>PHISHING 991201</td><td>403</td></tr>
+        <tr><td>威胁情报 blocklist</td><td><code>/blocked-path</code> 或 UA <code>OWC-WAF-Demo-Bot</code></td><td>THREAT 991004（path）/ 991003（UA）</td><td>403</td></tr>
+        <tr><td>自动封禁</td><td>同一 IP 60s 内累计 5 次阻断级命中 → 封 120s</td><td>AUTOBAN 991102（触发）/ 991101（封禁中）</td><td>之后正常请求也 403（<code>X-OWC-WAF: blocked</code>）</td></tr>
+      </tbody>
+    </table>
+    <p class="muted">注意：WAF 是<b>纵深防御</b>，不替代安全编码；演示请求仅用于触发规则。响应侧/登录/上传等子功能需按“演示配置片段”启用并重启；默认 WAF 关闭，页面仍可正常访问。</p>
+  </div>
+
+  <p class="muted">waf-demo.war · OWC-DESIGN-009 · 源码 <code>owc-demos/waf-demo</code> · 运行 <code>{{owcHome}}</code></p>
+</div>
+<script>
+  const CTX = "{{contextPath}}";
+  const tbody = document.getElementById('probe-body');
+  let first = true;
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function addRow(label, status, waf, rid, extra){
+    if (first) { tbody.innerHTML = ''; first = false; }
+    const tr = document.createElement('tr');
+    const bad = (typeof status === 'number') ? status >= 400 : true;
+    tr.innerHTML = '<td>' + esc(label) + '</td><td class="' + (bad ? 'bad' : 'ok') + '">' + esc(status) + '</td>'
+      + '<td>' + esc(waf || '-') + '</td><td>' + esc(rid || '-') + '</td><td>' + esc(extra || '') + '</td>';
+    tbody.insertBefore(tr, tbody.firstChild);
+  }
+  async function probe(label, path, init){
+    try {
+      const r = await fetch(CTX + path, Object.assign({cache: 'no-store'}, init || {}));
+      const t = await r.text();
+      const flat = t.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140);
+      addRow(label, r.status, r.headers.get('X-OWC-WAF'), r.headers.get('X-OWC-Request-ID'), flat);
+    } catch (e) { addRow(label, 'ERR', e.message, '', ''); }
+  }
+  async function loginLoop(){
+    for (let i = 1; i <= 7; i++) {
+      try {
+        const r = await fetch(CTX + '/login', {method: 'POST', cache: 'no-store',
+          headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: 'account=demo&password=wrong'});
+        addRow('登录尝试 #' + i, r.status, r.headers.get('X-OWC-WAF'), r.headers.get('X-OWC-Request-ID'),
+          'Retry-After=' + (r.headers.get('Retry-After') || '-') + '；' + (await r.text()).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80));
+      } catch (e) { addRow('登录尝试 #' + i, 'ERR', e.message, '', ''); }
+    }
+  }
+  async function upload(name, content){
+    try {
+      const fd = new FormData();
+      fd.append('file', new File([content], name, {type: 'application/octet-stream'}));
+      const r = await fetch(CTX + '/upload', {method: 'POST', cache: 'no-store', body: fd});
+      const t = (await r.text()).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 110);
+      addRow('上传 ' + name, r.status, r.headers.get('X-OWC-WAF'), r.headers.get('X-OWC-Request-ID'), t);
+    } catch (e) { addRow('上传 ' + name, 'ERR', e.message, '', ''); }
+  }
+  async function loadStatus(){
+    const el = document.getElementById('status-out');
+    try { const r = await fetch(CTX + '/status', {cache: 'no-store'}); el.textContent = await r.text(); }
+    catch (e) { el.textContent = 'ERR ' + e.message; }
+  }
+  async function loadEvents(){
+    const el = document.getElementById('events-out');
+    try { const r = await fetch(CTX + '/events', {cache: 'no-store'}); el.textContent = await r.text(); }
+    catch (e) { el.textContent = 'ERR ' + e.message; }
+  }
+</script>
+<p style="text-align:center;color:#7f8a99;font-size:12px;padding:18px 0">OWC WAF 演示应用 · 作者 / 维护者：OpenWeb Container Project</p>
+</body>
+</html>

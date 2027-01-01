@@ -1,0 +1,25 @@
+// 目录部署 / 热更新（开发态）示例片段（conf/examples/server.dev-hot-reload.jsonc）
+// 用法：把 host / jsp 段合并到 conf/server.json；重启 OWC 生效。
+// 生效规则（详见 CONFIGURATION.md「生效方式」与「目录部署与热更新」）：
+//   - WEB-INF/web.xml、web-fragment.xml、WEB-INF/classes/**、WEB-INF/lib/** 变更：
+//       host.reloadable=true → Context reload（不重启 OWC）；false → 需手工 bin/owc-cli reload。
+//   - JSP/JSPX/tag/TLD（且已注册 *.jsp 映射）：
+//       jsp.development=true → 请求时热编译，不触发整应用 reload（会话保留）；
+//       jsp.development=false → 经 Context reload 生效（需 host.reloadable=true）。
+//   - 静态文件（HTML/CSS/JS/图片等）：不触发 Context reload；默认按 cacheTtl=5000ms 读新内容。
+//   - 生产建议：host.reloadable=false、jsp.development=false；无变更监控需求可 autoDeploy=false（启动扫描一次）。
+{
+  "host": {
+    "name": "localhost",
+    "autoDeploy": true,
+    // 缺省跟随 autoDeploy；这里显式开启以演示自动热更新。
+    "reloadable": true,
+    "deployCheckIntervalSec": 10,
+    "unpackWars": true
+  },
+  "jsp": {
+    "enabled": true,
+    // 仅开发态：JSP 请求时热编译，不触发整应用 Context reload。
+    "development": true
+  }
+}

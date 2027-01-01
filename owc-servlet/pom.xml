@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.openweb.owc</groupId>
+    <artifactId>owc-parent</artifactId>
+    <version>0.9.0</version>
+  </parent>
+  <artifactId>owc-servlet</artifactId>
+  <name>owc-servlet :: Servlet 兼容模块</name>
+  <description>Servlet 6.0 兼容实现：ServletRequest/Response、ServletConfig/ServletContext、Filter/FilterChain、Listener、生命周期、URL Mapping、AsyncContext（Phase 4 实现）</description>
+  <dependencies>
+    <dependency>
+      <groupId>com.openweb.owc</groupId>
+      <artifactId>owc-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.openweb.owc</groupId>
+      <artifactId>owc-session</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>jakarta.servlet</groupId>
+      <artifactId>jakarta.servlet-api</artifactId>
+    </dependency>
+  </dependencies>
+</project>

@@ -1,0 +1,27 @@
+// WAF 误报排除 / 白名单示例（conf/waf/examples/exclusions.example.jsonc）
+// 用法：去注释后另存为 conf/waf/exclusions.json（严格 JSON），再 `bin/owc-cli waf reload`。
+// 说明：
+//   - allow：整请求跳过 WAF；条目内多条件需全部匹配（path 正则 find；ip 支持 CIDR）。
+//   - rules：仅排除指定规则；ruleIds 为空表示该 path/method/arg 下全部规则；expires 过期自动失效。
+//   - path 对规范化后的 Context 内路径做 regex find；method 精确；arg 为任一参数名 regex。
+//   - 内置默认排除（waf.defaultExclusions=true）：920350 + 内置 allow ^/admin-console/api/。
+{
+  "version": 1,
+  "allow": [
+    // 健康检查/静态探针整请求跳过 WAF（按需；如你的探针路径为 /health）
+    { "path": "^/health$" },
+    // 内网地址段白名单（仅当确实不需要检查这些来源时）
+    { "ip": "10.0.0.0/8" }
+  ],
+  "rules": [
+    // 示例：对 /api/search 的 q 参数误报 SQLi 规则 942100 做定向排除，设到期日
+    {
+      "ruleIds": [942100],
+      "path": "^/api/search$",
+      "arg": "^q$",
+      "method": "POST",
+      "reason": "free text search",
+      "expires": "2027-01-31"
+    }
+  ]
+}

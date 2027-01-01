@@ -1,0 +1,62 @@
+name: benchmark
+
+# Manual benchmark workflow. Public repository runners are noisy, so this is
+# not a release gate and has no schedule. Results are workflow artifacts only.
+on:
+  workflow_dispatch:
+    inputs:
+      n:
+        description: "requests per run"
+        default: "20000"
+      runs:
+        description: "runs per concurrency"
+        default: "2"
+      scenarios:
+        description: "comma separated scenarios"
+        default: "dynamic,json,static-1kb,static-100kb,dynamic-noka"
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    name: benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Install ApacheBench
+        run: sudo apt-get update && sudo apt-get install -y apache2-utils
+      - name: Prepare benchmark fixtures (SHA-512 verified downloads)
+        run: bash scripts/setup-test-fixtures.sh
+      - name: Build OWC (skip tests)
+        run: mvn -B -q install -DskipTests
+      - name: Run benchmark
+        env:
+          BENCH_N: ${{ inputs.n || '20000' }}
+          BENCH_RUNS: ${{ inputs.runs || '2' }}
+          BENCH_SCENARIOS: ${{ inputs.scenarios || 'dynamic,json,static-1kb,static-100kb,dynamic-noka' }}
+        run: |
+          python3 scripts/benchmark.py \
+            --n "$BENCH_N" \
+            --runs "$BENCH_RUNS" \
+            --warmup 5000 --conc 16,32,64 \
+            --scenarios "$BENCH_SCENARIOS" \
+            --raw-prefix "bench-ci-$(date -u +%Y%m%d)" \
+            --out docs/benchmarks/raw/benchmark-ci-summary.json
+      - name: Upload benchmark outputs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: benchmark-raw
+          path: |
+            docs/benchmarks/raw/bench-ci-*
+            docs/benchmarks/raw/benchmark-ci-summary.json
+          retention-days: 14

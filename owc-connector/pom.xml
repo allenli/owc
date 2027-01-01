@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.openweb.owc</groupId>
+    <artifactId>owc-parent</artifactId>
+    <version>0.9.0</version>
+  </parent>
+  <artifactId>owc-connector</artifactId>
+  <name>owc-connector :: 连接器模块</name>
+  <description>HTTP/HTTPS 连接器：TCP 接入/TLS 配置/端口管理/连接参数/连接限流/连接生命周期/RequestAdapter/Upgrade SPI（Phase 3/6 实现）</description>
+  <dependencies>
+    <dependency>
+      <groupId>com.openweb.owc</groupId>
+      <artifactId>owc-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.openweb.owc</groupId>
+      <artifactId>owc-network</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.openweb.owc</groupId>
+      <artifactId>owc-http</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.openweb.owc</groupId>
+      <artifactId>owc-security</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.openweb.owc</groupId>
+      <artifactId>owc-monitor</artifactId>
+    </dependency>
+  </dependencies>
+</project>

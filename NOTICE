@@ -1,0 +1,44 @@
+OpenWeb Container (OWC)
+Copyright 2026-2027 OpenWeb Container Project
+
+This product includes software developed by the OpenWeb Container Project.
+
+This product is licensed under the Apache License, Version 2.0 (the "License");
+you may not use this product except in compliance with the License. You may
+obtain a copy of the License at
+
+    https://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software distributed
+under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR
+CONDITIONS OF ANY KIND, either express or implied. See the License for the
+specific language governing permissions and limitations under the License.
+
+Third-party components
+----------------------
+This product includes third-party software and data components. See
+THIRD-PARTY-NOTICES.md for the component list, license references, and
+attribution notices. Third-party components remain under their respective
+licenses and are not relicensed under the Apache License, Version 2.0.
+
+OWASP Core Rule Set
+-------------------
+The OWC WAF module bundles the OWASP Core Rule Set (CRS) 4.25.2 rule
+configuration and data files under the Apache License, Version 2.0. The CRS
+license text is preserved at:
+
+    owc-waf/src/main/resources/com/openweb/owc/waf/rulesets/owc-crs/LICENSE-OWASP-CRS.txt
+
+OWASP and the OWASP Core Rule Set are trademarks or registered trademarks of
+the OWASP Foundation. Use of these names does not imply endorsement by the
+OWASP Foundation.
+
+Licensing questions
+-------------------
+Project contact: allenli@users.noreply.github.com
+
+This NOTICE and THIRD-PARTY-NOTICES.md are provided for attribution and
+compliance convenience. They do not modify the terms of the Apache License,
+Version 2.0 or of any third-party license. Copyright holders, attribution
+wording, and third-party license obligations should be reviewed before each
+public release.

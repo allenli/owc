@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  WinSW 服务包装样例（https://github.com/winsw/winsw）。
+  用法：
+    1. 下载 WinSW-x64.exe 重命名为 owc-service.exe，与本文件同目录；
+    2. 修改下方 %OWC_HOME% 为实际安装目录（例如 C:\owc）；默认使用 OWC 自带的 runtime（无需安装 JDK）；
+       若要改用外部 Java 21，可把 executable 改为 %JAVA_HOME%\bin\java.exe 并设置 JAVA_HOME；
+    3. owc-service.exe install && owc-service.exe start
+  说明：始终传 -Dowc.home（与 POSIX bin/owc 一致；否则 WAF 演示等读 owc.home 的组件拿不到主目录）。
+-->
+<service>
+  <id>owc</id>
+  <name>OpenWeb Container</name>
+  <description>OWC Java Web Container (HTTP 8080 / management 9080)</description>
+  <executable>%OWC_HOME%\runtime\bin\java.exe</executable>
+  <arguments>-Dowc.home="%OWC_HOME%" -Xms256m -Xmx512m -cp "%OWC_HOME%\lib\*" com.openweb.owc.bootstrap.Bootstrap --baseDir "%OWC_HOME%"</arguments>
+  <workingdirectory>%OWC_HOME%</workingdirectory>
+  <logpath>%OWC_HOME%\logs</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>8</keepFiles>
+  </log>
+  <onfailure action="restart" delay="10 sec"/>
+  <stoptimeout>40 sec</stoptimeout>
+</service>

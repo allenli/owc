@@ -1,0 +1,70 @@
+// 应用层 WAF（block 模式 + 扩展防护）示例片段（conf/examples/server.waf-block.jsonc）
+// 用法：把下面 waf 段合并到 conf/server.json 的 waf；重启生效（WAF enabled/mode 也可用控制面即时切换）。
+// 注意：
+//   - WAF 默认关闭；先 enable 后建议 mode detect 观察 logs/waf.log，确认误报后再 block。
+//   - 登录/上传/响应/blocklist 等子功能默认关闭，按需启用；路径/参数名按你的应用实际端点修改。
+//   - block 模式下命中返回 waf.block.status（默认 403）；响应侧命中替换为 403；login 可 429/403。
+//   - blocklist 数据文件格式见 conf/waf/README.md 与 conf/waf/examples/blocklist.example.jsonc。
+//   - 规则/排除/blocklist 内容改动后：bin/owc-cli waf reload（失败保留旧运行时）。
+{
+  "waf": {
+    "enabled": true,
+    "mode": "block",
+    "paranoiaLevel": 1,
+    // 演示/严格模式可用 3；生产默认 5。
+    "anomalyThreshold": 5,
+    "failMode": "open",
+    "rulesDir": "conf/waf",
+    "ruleset": "owc-crs",
+    "addHeader": true,
+    "log": {
+      "enabled": true,
+      "file": "logs/waf.log",
+      "includeQuery": false,
+      "includeBodyBytes": 0,
+      "maxBytes": 10485760,
+      "keepFiles": 5
+    },
+    "login": {
+      "enabled": true,
+      "paths": ["/login", "/api/login"],
+      "accountParams": ["account", "username", "loginName", "email", "mobile"],
+      "action": "block429",
+      "ip": { "maxAttempts": 20, "windowSeconds": 60, "blockSeconds": 300 },
+      "account": { "maxAttempts": 30, "windowSeconds": 300, "blockSeconds": 900 }
+    },
+    "upload": {
+      "enabled": true,
+      "paths": ["/upload"],
+      "contentSniff": true,
+      "webshellHeuristics": true
+    },
+    "response": {
+      "enabled": true,
+      "crs": true,
+      "phishing": true,
+      "maxInspectBodyBytes": 65536,
+      "scanBudgetMs": 100,
+      "csp": { "enabled": false, "policy": "default-src 'self'", "reportOnly": true },
+      "allowedDomains": []
+    },
+    "blocklist": { "enabled": true, "file": "conf/waf/blocklist.json" },
+    "autoban": {
+      "enabled": true,
+      "threshold": 5,
+      "windowSeconds": 60,
+      "banSeconds": 600,
+      "countInDetect": false
+    },
+    "update": {
+      "enabled": false,
+      "channel": "lts",
+      "feed": "owasp-crs",
+      "feedUrl": "",
+      "intervalHours": 24,
+      "autoApply": true,
+      "verify": "sha256",
+      "publicKey": ""
+    }
+  }
+}

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.openweb.owc</groupId>
+    <artifactId>owc-parent</artifactId>
+    <version>0.9.0</version>
+  </parent>
+  <artifactId>owc-waf</artifactId>
+  <name>owc-waf :: WAF 模块</name>
+  <description>Web 应用防火墙（Phase 10 P1）：OWASP CRS 规则内容 + 自研 CRS 兼容子集引擎 + 自研 SQLi/XSS 启发式 + exclusions/allowlist + WafValve + 开关/模式/日志/指标。零外部实现依赖（仅 JDK + OWC 模块）</description>
+  <dependencies>
+    <dependency>
+      <groupId>com.openweb.owc</groupId>
+      <artifactId>owc-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.openweb.owc</groupId>
+      <artifactId>owc-container</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.openweb.owc</groupId>
+      <artifactId>owc-servlet</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.openweb.owc</groupId>
+      <artifactId>owc-monitor</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.openweb.owc</groupId>
+      <artifactId>owc-security</artifactId>
+    </dependency>
+  </dependencies>
+</project>

@@ -1,0 +1,10 @@
+# 容器管理认证 Realm 示例（conf/realm.properties.example）
+# 用法：复制为 conf/realm.properties 后生效（UTF-8；Java properties 格式；不随发行包预置）。
+# 用途：Servlet <security-constraint> / <login-config>（BASIC / DIGEST / FORM / CLIENT-CERT）与
+#       request.login()/logout()/authenticate() 的账号/角色来源。
+# 格式：用户名=口令[,角色1,角色2,...]；口令为明文（文件权限请收紧 600；生产建议限制访问）。
+# 未提供 realm.properties 时无法登录受保护资源（认证约束仍返回 401）。
+# 详见源码仓库 docs/design/security-auth-design.md 与 CONFIGURATION.md。
+# 示例：
+alice=ChangeMe-StrongPass,user,admin
+bob=Another-StrongPass,user

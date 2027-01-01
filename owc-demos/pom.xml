@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.openweb.owc</groupId>
+  <artifactId>owc-demos</artifactId>
+  <version>0.9.0</version>
+  <packaging>pom</packaging>
+  <name>owc-demos :: 演示 WAR 应用集</name>
+  <description>
+    OWC 演示 WAR 应用集（独立聚合工程，不在主 reactor 内）：root-demo（默认部署的 ROOT 门户）/
+    servlet-demo / jsp-demo / struts2-demo / springmvc-demo / springboot-demo / monitoring-demo（JavaMelody 监控）/
+    waf-demo（OWC WAF 演示：CRS 规则 / 撞库 / 上传 / 响应侧 / 情报 / 自动封禁） —— 用于演示「简单 Servlet、JSP、
+    Struts2、Spring MVC、Spring Boot」在 OWC 上的部署与运行。构建：scripts/build-demo-wars.py（或 mvn -f owc-demos/pom.xml clean package）。
+  </description>
+
+  <licenses>
+    <license>
+      <name>Apache License, Version 2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+
+  <developers>
+    <developer>
+      <name>OpenWeb Container Project</name>
+      <email>allenli@users.noreply.github.com</email>
+      <organization>OpenWeb Container Project</organization>
+      <organizationUrl>https://github.com/allenli/owc</organizationUrl>
+      <roles><role>author</role><role>maintainer</role></roles>
+    </developer>
+  </developers>
+
+  <modules>
+    <module>root-demo</module>
+    <module>servlet-demo</module>
+    <module>jsp-demo</module>
+    <module>struts2-demo</module>
+    <module>springmvc-demo</module>
+    <module>springboot-demo</module>
+    <module>monitoring-demo</module>
+    <module>waf-demo</module>
+    <module>admin-console</module>
+  </modules>
+
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <maven.compiler.release>21</maven.compiler.release>
+    <maven.compiler.plugin.version>3.13.0</maven.compiler.plugin.version>
+    <maven.war.plugin.version>3.4.0</maven.war.plugin.version>
+    <maven.resources.plugin.version>3.3.1</maven.resources.plugin.version>
+    <maven.surefire.plugin.version>3.5.2</maven.surefire.plugin.version>
+    <servlet.api.version>6.0.0</servlet.api.version>
+    <struts.version>7.5.1</struts.version>
+    <spring.version>6.2.19</spring.version>
+    <jackson.version>2.18.13</jackson.version>
+    <javamelody.version>2.9.0</javamelody.version>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>jakarta.servlet</groupId>
+        <artifactId>jakarta.servlet-api</artifactId>
+        <version>${servlet.api.version}</version>
+        <scope>provided</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.struts</groupId>
+        <artifactId>struts2-core</artifactId>
+        <version>${struts.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.struts</groupId>
+        <artifactId>struts2-json-plugin</artifactId>
+        <version>${struts.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.springframework</groupId>
+        <artifactId>spring-webmvc</artifactId>
+        <version>${spring.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.fasterxml.jackson.core</groupId>
+        <artifactId>jackson-databind</artifactId>
+        <version>${jackson.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>net.bull.javamelody</groupId>
+        <artifactId>javamelody-core</artifactId>
+        <version>${javamelody.version}</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <build>
+    <pluginManagement>
+      <plugins>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-compiler-plugin</artifactId>
+          <version>${maven.compiler.plugin.version}</version>
+          <configuration>
+            <release>${maven.compiler.release}</release>
+            <parameters>true</parameters>
+          </configuration>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-war-plugin</artifactId>
+          <version>${maven.war.plugin.version}</version>
+          <configuration>
+            <failOnMissingWebXml>false</failOnMissingWebXml>
+          </configuration>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-resources-plugin</artifactId>
+          <version>${maven.resources.plugin.version}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-surefire-plugin</artifactId>
+          <version>${maven.surefire.plugin.version}</version>
+        </plugin>
+      </plugins>
+    </pluginManagement>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-war-plugin</artifactId>
+      </plugin>
+    </plugins>
+  </build>
+</project>

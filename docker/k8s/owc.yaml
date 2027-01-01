@@ -1,0 +1,141 @@
+# OWC Kubernetes 示例清单（Deployment + Service）
+# 用法（已构建镜像 owc:0.9.0 并推送到你的 registry 后）：
+#   kubectl apply -f docker/k8s/owc.yaml
+#   kubectl get pods -l app=owc
+#   kubectl port-forward svc/owc 8080:80
+# 说明：
+# - 探针用 exec 调容器内 `owc-cli health`（管理面 9080 仅绑定容器回环，不对外暴露；无需 mTLS/allowRemote）。
+#   探针为短命 JVM：显式 JAVA_OPTS=-Xms16m -Xmx64m，避免继承容器 JAVA_OPTS=-Xms256m 的堆预提交
+#   （readiness 10s + liveness 20s 两个探针 JVM 叠加在 768Mi/1Gi 内存 limit 下会挤占服务端堆）。
+# - 0.x 为单实例设计（会话/管理面状态在进程内）：rolling update 用 Recreate，避免更新期间出现双实例。
+# - 优雅关闭：OWC 默认 shutdownGracePeriodSec=30 → terminationGracePeriodSeconds=45 留出余量。
+# - 非 root（uid 1000）；临时/日志/应用目录用 emptyDir；生产可改 PVC。
+# - 默认门户：apps 卷是 emptyDir，K8s 不会像 Docker named volume 那样把镜像里的 apps/ROOT.war 带进来。
+#   因此 initContainer `seed-apps` 先把镜像内 /opt/owc/apps/*（ROOT.war）与 examples/hello.war 拷进 emptyDir，
+#   主容器首启即可 GET / 200、GET /hello/ 200（与 docker run / compose 行为一致）。
+#   之后部署/上传的 WAR 落在该 emptyDir；Pod 重建会清空（生产请改 PVC 或备份 apps）。
+# - 管理面用户：kubectl exec -it deploy/owc -- /opt/owc/bin/owc-cli user-add --name admin --roles admin
+#   （token 只打印一次；或用 Secret 挂载 conf/mgmt-users — 属主须为 uid 1000、权限 600）。
+# - readiness 探针与 liveness 用同一个 `owc-cli health`（/api/v1/health 在未就绪时仍返回 200 + status=DEGRADED，
+#   不能区分「未就绪」）；严格就绪门控应改用 /api/v1/health/ready（管理面只绑回环，K8s httpGet 探针不可达，
+#   需 exec 探针脚本）——当前按已交付 CLI 能力保持 exec health，记录为已知边界。
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: owc
+  labels:
+    app: owc
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: owc
+  template:
+    metadata:
+      labels:
+        app: owc
+    spec:
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      initContainers:
+        # 把镜像自带的 apps/ROOT.war（+ examples/hello.war）种入 emptyDir。
+        # 关键：本容器把 apps 卷挂在 /seed/apps（而非 /opt/owc/apps），故仍能读到镜像原 /opt/owc/apps/ROOT.war。
+        - name: seed-apps
+          image: owc:0.9.0
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              mkdir -p /seed/apps
+              if [ -d /opt/owc/apps ]; then cp -a /opt/owc/apps/. /seed/apps/ 2>/dev/null || true; fi
+              if [ -f /opt/owc/examples/hello.war ]; then cp -p /opt/owc/examples/hello.war /seed/apps/hello.war; fi
+              ls -la /seed/apps
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: apps
+              mountPath: /seed/apps
+      containers:
+        - name: owc
+          image: owc:0.9.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: JAVA_OPTS
+              value: "-Xms256m -Xmx512m"
+          readinessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - JAVA_OPTS='-Xms16m -Xmx64m' exec /opt/owc/bin/owc-cli health --url http://127.0.0.1:9080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - JAVA_OPTS='-Xms16m -Xmx64m' exec /opt/owc/bin/owc-cli health --url http://127.0.0.1:9080
+            initialDelaySeconds: 25
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              # -Xmx512m + metaspace/线程栈/探针 JVM 余量；768Mi 偏紧（未压测），示例取 1Gi。
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: apps
+              mountPath: /opt/owc/apps
+            - name: logs
+              mountPath: /opt/owc/logs
+            - name: work
+              mountPath: /opt/owc/work
+            - name: temp
+              mountPath: /opt/owc/temp
+      volumes:
+        - name: apps
+          emptyDir: {}
+        - name: logs
+          emptyDir: {}
+        - name: work
+          emptyDir: {}
+        - name: temp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: owc
+  labels:
+    app: owc
+spec:
+  selector:
+    app: owc
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+  type: ClusterIP

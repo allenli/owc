@@ -1,0 +1,57 @@
+name: nightly-soak
+
+# Manual soak workflow. The former nightly schedule is intentionally disabled
+# for the public repository; run this on demand. GitHub-hosted runners are
+# capped at 6 hours, so a >=72h soak needs a dedicated runner.
+on:
+  workflow_dispatch:
+    inputs:
+      duration:
+        description: "soak duration in seconds (GitHub-hosted job cap: 6h)"
+        default: "3600"
+      interval:
+        description: "sampling interval seconds"
+        default: "60"
+
+permissions:
+  contents: read
+
+jobs:
+  soak:
+    name: soak
+    runs-on: ubuntu-latest
+    timeout-minutes: 380
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Install ApacheBench
+        run: sudo apt-get update && sudo apt-get install -y apache2-utils
+      - name: Build OWC (skip tests)
+        run: mvn -B -q install -DskipTests
+      - name: Extended soak (fail on any error / non-2xx)
+        env:
+          SOAK_DURATION: ${{ inputs.duration || '3600' }}
+          SOAK_INTERVAL: ${{ inputs.interval || '60' }}
+        run: |
+          mkdir -p logs/soak
+          python3 scripts/soak-test.py \
+            --duration "$SOAK_DURATION" \
+            --interval "$SOAK_INTERVAL" \
+            --out logs/soak/soak-samples-nightly.json \
+            --fail-on-error --label nightly-soak \
+            2>&1 | tee "logs/soak/soak-nightly-$(date -u +%F).log"
+      - name: Upload soak log + samples
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: nightly-soak
+          path: |
+            logs/soak/soak-nightly-*.log
+            logs/soak/soak-samples-nightly.json
+          retention-days: 14

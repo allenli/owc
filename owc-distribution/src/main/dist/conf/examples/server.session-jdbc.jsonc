@@ -1,0 +1,24 @@
+// JDBC 会话持久化示例片段（conf/examples/server.session-jdbc.jsonc）
+// 用法：把下面 session 段合并到 conf/server.json 的 session；按实际数据库修改。
+// 注意：
+//   - 需要把 JDBC 驱动 jar 放入 OWC 的 lib/（或等价 classpath）；OWC 不内置数据库驱动。
+//   - persistence=jdbc 且 url 缺失/连接失败时启动 fail-fast（不回退内存）；建议先确认数据库可达。
+//   - 表名只允许合法标识符（可 schema.table）；initSchema=false 时请预先建表。
+//   - 口令建议用 ${ENV:NAME} 注入（缺失即启动失败）。
+{
+  "session": {
+    "cookieName": "JSESSIONID",
+    "timeoutMin": 30,
+    "httpOnly": true,
+    "sameSite": "Lax",
+    "maxSessionsPerContext": 10000,
+    "persistence": "jdbc",
+    "jdbc": {
+      "url": "jdbc:postgresql://db.example:5432/owc",
+      "user": "owc",
+      "password": "${ENV:OWC_DB_PASSWORD}",
+      "table": "owc_sessions",
+      "initSchema": true
+    }
+  }
+}

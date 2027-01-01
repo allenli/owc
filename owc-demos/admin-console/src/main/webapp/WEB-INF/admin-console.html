@@ -1,0 +1,2130 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OWC 管理台 — Admin Console</title>
+<meta name="description" content="OWC 管理台（admin-console）：管理 OWC 配置（server.json）、WAF、应用与日志；每项配置标注「即时 / 重载 / 重启」生效方式。">
+<meta name="author" content="OpenWeb Container Project">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232b52d6'/%3E%3Cpath d='M8 11.5 16 7l8 4.5v9L16 25l-8-4.5z' fill='none' stroke='%23fff' stroke-width='2'/%3E%3Cpath d='M8 11.5 16 16l8-4.5M16 16v9' fill='none' stroke='%23fff' stroke-width='1.6' opacity='.85'/%3E%3C/svg%3E">
+<style>
+  :root{
+    color-scheme: light;
+    --bg:#f1f2ef; --panel:#ffffff; --panel-2:#f8f8f6; --panel-3:#f1f2ee;
+    --ink:#14161a; --ink-2:#474c56; --ink-3:#747a86; --ink-4:#9aa0ab;
+    --line:#e0e1da; --line-2:#cfd1c8;
+    --accent:#2b52d6; --accent-2:#1e3fb5; --accent-soft:#e9edff; --accent-line:#c3ceff;
+    --ok:#0f7f56; --ok-soft:#e3f4ec; --warn:#9a5b05; --warn-soft:#fbf0dd; --bad:#b23a2a; --bad-soft:#fdecea;
+    --code-bg:#0e1116; --code-ink:#e7eaf1; --code-dim:#8892a3; --code-line:#1c222d;
+    --shadow:0 1px 2px rgba(16,20,30,.05), 0 8px 24px -12px rgba(16,20,30,.12);
+    --radius:12px;
+    --sans:"SF Pro Text","SF Pro Display",-apple-system,BlinkMacSystemFont,"Inter","Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+    --mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  html[data-theme="dark"]{
+    color-scheme: dark;
+    --bg:#0a0c0f; --panel:#12151a; --panel-2:#161a20; --panel-3:#1a1f27;
+    --ink:#eef1f5; --ink-2:#b7bdc8; --ink-3:#858d9b; --ink-4:#666e7c;
+    --line:#1e242e; --line-2:#2a313d;
+    --accent:#8fa5ff; --accent-2:#b7c5ff; --accent-soft:#161d33; --accent-line:#2b375c;
+    --ok:#63d6a4; --ok-soft:#10261d; --warn:#f0b25a; --warn-soft:#2a2010; --bad:#ff8a78; --bad-soft:#2a1614;
+    --code-bg:#0c0e12; --code-ink:#e9ecf2; --code-dim:#7f8898; --code-line:#1c222c;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 18px 40px -24px rgba(0,0,0,.6);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto} *{animation:none!important;transition:none!important}}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.62;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+  a{color:inherit;text-decoration:none}
+  a:hover{text-decoration:underline;text-underline-offset:2px}
+  code{font-family:var(--mono);font-size:.9em;overflow-wrap:anywhere}
+  .sprite{position:absolute;width:0;height:0;overflow:hidden}
+  .ic{width:16px;height:16px;flex:none;display:inline-block;vertical-align:-3px}
+  .skip{position:absolute;left:-999px;top:8px;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:6px;z-index:99}
+  .skip:focus{left:8px}
+
+  /* app shell */
+  .app{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+  .side{position:sticky;top:0;height:100vh;overflow:auto;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:16px 14px 14px;gap:14px;z-index:20}
+  .brand{display:flex;align-items:center;gap:10px;padding:4px 6px 10px;border-bottom:1px solid var(--line)}
+  .brand svg.mark{width:30px;height:30px;flex:none}
+  .brand-txt{display:flex;flex-direction:column;line-height:1.2;min-width:0}
+  .brand-txt b{font-size:14px;letter-spacing:-.01em;font-weight:650;white-space:nowrap}
+  .brand-txt small{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);letter-spacing:.06em;margin-top:3px}
+  .navcap{font-family:var(--mono);font-size:10px;letter-spacing:.13em;color:var(--ink-4);margin:6px 8px 4px;text-transform:uppercase}
+  nav.nav{display:flex;flex-direction:column;gap:1px}
+  nav.nav a{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:7px;color:var(--ink-2);font-size:13.5px;line-height:1.3;border:1px solid transparent}
+  nav.nav a .ic{color:var(--ink-3);opacity:.9}
+  nav.nav a .n{margin-left:auto;font-family:var(--mono);font-size:10px;color:var(--ink-4)}
+  nav.nav a:hover{background:var(--panel-2);text-decoration:none;color:var(--ink)}
+  nav.nav a.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-line)}
+  nav.nav a.on .ic, nav.nav a.on .n{color:var(--accent);opacity:.9}
+  .side-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px}
+  .sidecard{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:10px 11px}
+  .sidecard .cap{font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:var(--ink-4);margin:0 0 6px}
+  .sidecard ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ink-2)}
+  .sidecard li{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+  .sidecard li span{color:var(--ink-3)}
+  .sidecard li b{font-weight:600;font-size:11.5px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+  .sidecard li code{font-size:10.5px;color:var(--ink-2)}
+  .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ok);margin-right:5px;vertical-align:1px;box-shadow:0 0 0 2px var(--ok-soft)}
+  .dot.off{background:var(--ink-4);box-shadow:none}
+  .side-link{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink-3);padding:5px 8px;border-radius:6px}
+  .side-link:hover{background:var(--panel-2);text-decoration:none;color:var(--ink)}
+
+  .main{min-width:0;display:flex;flex-direction:column;min-height:100vh}
+  .topbar{position:sticky;top:0;z-index:15;display:flex;align-items:center;gap:12px;justify-content:space-between;padding:10px 30px;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line)}
+  .crumbs{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink-3);font-family:var(--mono);letter-spacing:.02em}
+  .crumbs b{color:var(--ink);font-weight:600}
+  .top-actions{display:flex;align-items:center;gap:8px}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;padding:4px 9px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink-2);white-space:nowrap}
+  .pill.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 35%,var(--line));background:var(--ok-soft)}
+  .pill .dot{margin:0}
+  .ico-btn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink-2);cursor:pointer}
+  .ico-btn:hover{background:var(--panel-2);color:var(--ink)}
+  .content{width:100%;max-width:1100px;margin:0 auto;padding:26px 30px 90px}
+
+  section.sec{scroll-margin-top:64px;padding:34px 0 10px;border-top:1px solid var(--line);margin-top:34px}
+  section.sec:first-of-type{border-top:0;margin-top:0;padding-top:6px}
+  .sechead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:16px}
+  .eyebrow{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin:0 0 8px}
+  .eyebrow .num{color:var(--accent);font-weight:600}
+  h1,h2,h3{letter-spacing:-.02em;line-height:1.18}
+  h2{font-size:clamp(22px,2.5vw,30px);margin:0;font-weight:650}
+  .lede{color:var(--ink-2);max-width:78ch;margin:8px 0 0;font-size:14.5px}
+
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+  .panel-h{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:11px 16px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
+  .panel-h b{color:var(--ink);font-weight:600;letter-spacing:.06em}
+  .panel-b{padding:16px}
+  .pad{padding:18px 20px}
+  .note{font-size:12px;color:var(--ink-3);margin:10px 0 0;line-height:1.6}
+  .note code{font-size:11px}
+
+  /* overview */
+  .ov{padding:24px 26px 26px;display:flex;flex-direction:column;gap:18px;position:relative;overflow:hidden}
+  .ov::after{content:"";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:22px 22px;opacity:.45;mask-image:linear-gradient(115deg,transparent 35%,#000 100%);-webkit-mask-image:linear-gradient(115deg,transparent 35%,#000 100%)}
+  .ov>*{position:relative;z-index:1}
+  .ovtop{display:flex;align-items:flex-start;justify-content:space-between;gap:18px}
+  .ov h1{font-size:clamp(26px,3.2vw,38px);margin:0;font-weight:650;max-width:22ch}
+  .ov h1 em{font-style:normal;color:var(--accent);white-space:nowrap}
+  .ov .lead{font-size:15px;max-width:70ch;margin-top:2px}
+  .cta{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .btn{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:550;padding:8px 13px;border-radius:8px;border:1px solid var(--line-2);background:var(--panel);color:var(--ink);cursor:pointer;font-family:var(--sans)}
+  .btn:hover{background:var(--panel-2);text-decoration:none}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .btn.acc{background:var(--accent);border-color:var(--accent);color:#fff}
+  html[data-theme="dark"] .btn.acc{color:#0b0d10}
+  .btn.ghost{border-color:transparent;background:transparent;color:var(--accent);padding-left:6px;padding-right:6px}
+  .btn.sm{font-size:11.5px;padding:4px 9px;border-radius:6px}
+  .btn.danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
+  .runmeta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2);overflow:hidden}
+  .runmeta>div{background:var(--panel);padding:9px 12px;min-width:0}
+  .runmeta dt{font-family:var(--mono);font-size:9.5px;letter-spacing:.11em;color:var(--ink-4);text-transform:uppercase;margin-bottom:2px}
+  .runmeta dd{margin:0;font-size:12px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .runmeta dd code{font-size:11px}
+  .stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
+  .stats>div{padding:12px 13px 11px;border-left:1px solid var(--line);min-width:0}
+  .stats>div:first-child{border-left:0}
+  .stats b{display:block;font-family:var(--mono);font-weight:600;font-size:23px;letter-spacing:-.03em;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stats span{display:block;font-size:11.5px;color:var(--ink-3);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .grid{display:grid;gap:12px}
+  .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .kvlist{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 14px;font-size:12.2px;margin:0}
+  .kvlist dt{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);padding-top:2px;white-space:nowrap}
+  .kvlist dd{margin:0;color:var(--ink-2);overflow-wrap:anywhere}
+  .kvlist dd code{font-size:11px}
+  .legend{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
+  .legend li{display:flex;gap:9px;align-items:flex-start;font-size:12.6px;color:var(--ink-2);line-height:1.55}
+  .legend li .badge{margin-top:2px}
+  .legend b{color:var(--ink)}
+
+  /* badges */
+  .badge{display:inline-flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:10px;letter-spacing:.04em;padding:1px 7px;border-radius:5px;white-space:nowrap;border:1px solid transparent;line-height:1.6}
+  .b-hot{color:var(--ok);background:var(--ok-soft);border-color:color-mix(in srgb,var(--ok) 35%,var(--line))}
+  .b-reload{color:var(--warn);background:var(--warn-soft);border-color:color-mix(in srgb,var(--warn) 35%,var(--line))}
+  .b-restart{color:var(--ink-2);background:var(--panel-3);border-color:var(--line)}
+  .b-unwired{color:var(--ink-3);background:transparent;border:1px dashed var(--line-2)}
+  .ro{font-family:var(--mono);font-size:11.8px;color:var(--ink-3);display:block;text-align:right;overflow-wrap:anywhere}
+  .frow.unwired .fl label{color:var(--ink-3);font-weight:500}
+  .frow.unwired .fl code{opacity:.7}
+  .tag{font-family:var(--mono);font-size:10px;padding:1px 6px;border-radius:5px;border:1px solid var(--line);background:var(--panel-2);color:var(--ink-3)}
+
+  /* config */
+  .cfg-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);position:sticky;top:54px;z-index:10;margin-bottom:12px}
+  .cfg-toolbar .sp{margin-left:auto}
+  .cfg-toolbar .cnt{font-size:12px;color:var(--ink-2);font-family:var(--mono)}
+  .cfg-toolbar .cnt b{color:var(--accent)}
+  .cfg-group{margin-bottom:12px}
+  .cfg-desc{margin:0 0 8px;font-size:12.5px;color:var(--ink-3);line-height:1.55}
+  .cfg-body{padding:4px 16px 6px}
+  .frow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(190px,260px);gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+  .frow:first-of-type{border-top:0}
+  .frow.dirty{background:linear-gradient(90deg,transparent,var(--accent-soft) 60%);border-radius:6px;box-shadow:0 0 0 5px var(--accent-soft)}
+  .fl label{font-size:13px;font-weight:600;display:inline;margin-right:6px;cursor:pointer}
+  .fl code{font-size:10.5px;color:var(--ink-3)}
+  .fl p{margin:2px 0 0;font-size:11.5px;color:var(--ink-3);line-height:1.5}
+  .fc textarea,.fc input[type=text],.fc input[type=number],.fc input[type=password],.fc select{width:100%;font-family:var(--mono);font-size:11.8px;padding:6px 8px;border-radius:7px;border:1px solid var(--line-2);background:var(--panel);color:var(--ink);outline:none}
+  .fc textarea:focus,.fc input:focus,.fc select:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+  .switch{position:relative;display:inline-block;width:38px;height:22px;flex:none;cursor:pointer}
+  .switch input{position:absolute;opacity:0;width:0;height:0}
+  .switch span{position:absolute;inset:0;background:var(--line-2);border-radius:999px;transition:background .15s}
+  .switch span::after{content:"";position:absolute;left:2px;top:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+  .switch input:checked+span{background:var(--accent)}
+  .switch input:checked+span::after{transform:translateX(16px)}
+  .switch input:focus-visible+span{box-shadow:0 0 0 2px var(--accent-soft);outline:1px solid var(--accent)}
+  .fc .boolwrap{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+  .fc .boolwrap small{font-family:var(--mono);font-size:10px;color:var(--ink-3)}
+  .cfgresult{margin-bottom:12px}
+  .cfgresult .panel-b{padding:12px 16px}
+  .resline{font-size:13px;color:var(--ink);margin:0 0 6px;line-height:1.6}
+  .resline b{font-weight:650}
+  .reslist{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
+  .reslist.ready code{font-size:11px}
+  .errlist{margin:4px 0 0;padding-left:18px;font-size:12.3px;color:var(--bad)}
+  .res-ok{border-color:color-mix(in srgb,var(--ok) 40%,var(--line))}
+  .res-bad{border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
+
+  /* hot / ops */
+  .hotgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .opcard{border:1px solid var(--line);border-radius:10px;padding:12px 13px;background:var(--panel-2)}
+  .opcard h4{margin:0 0 3px;font-size:13px;font-weight:620;display:flex;align-items:center;gap:6px}
+  .opcard p{margin:0 0 9px;font-size:11.8px;color:var(--ink-3);line-height:1.55}
+  .opbtns{display:flex;flex-wrap:wrap;gap:5px}
+  .connrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .connrow input{flex:1 1 280px;min-width:200px;font-family:var(--mono);font-size:12px;padding:7px 9px;border-radius:8px;border:1px solid var(--line-2);background:var(--panel);color:var(--ink);outline:none}
+  .connrow input:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+  .connrow select{font-family:var(--mono);font-size:11.8px;padding:6px 8px;border-radius:8px;border:1px solid var(--line-2);background:var(--panel);color:var(--ink);outline:none}
+  .connrow select:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+  .connrow label{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ink-3);white-space:nowrap}
+  .connrow input[type=file]{flex:1 1 260px;min-width:200px;font-family:var(--mono);font-size:11.5px;padding:6px 8px}
+  .connstate{font-family:var(--mono);font-size:11px;color:var(--ink-3)}
+  .connstate b{color:var(--ink)}
+  .outbox{margin-top:10px}
+  .outbox pre{margin:0;padding:12px 14px;overflow-x:auto;font-family:var(--mono);font-size:11.6px;line-height:1.65;color:var(--code-ink);background:var(--code-bg);border:1px solid var(--code-line);border-radius:10px;max-height:340px}
+  .outbox .outmsg{font-size:12.6px;color:var(--ink-2);margin:0 0 6px}
+  .outbox .outmsg b{color:var(--ink)}
+
+  /* tables */
+  .tbl{width:100%;border-collapse:collapse;font-size:12.6px}
+  .tbl th{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-4);text-align:left;font-weight:500;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel-2);white-space:nowrap}
+  .tbl td{padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top;color:var(--ink-2)}
+  .tbl tr:last-child td{border-bottom:0}
+  .tbl td:first-child{color:var(--ink);font-weight:550}
+  .tbl td code{font-size:11px;overflow-wrap:anywhere}
+  .tbl tr:hover td{background:var(--panel-2)}
+  .tbl .acts{display:flex;gap:4px;flex-wrap:wrap}
+  .tbl tr.appdetail td,.tbl tr.appdetail:hover td{background:var(--panel-2);padding:10px 12px;font-size:12px;white-space:normal;font-weight:400}
+  .tbl tr.appdetail td:first-child{font-weight:400;color:var(--ink-2)}
+  .appdetail .kv{display:grid;grid-template-columns:110px 1fr;gap:3px 10px;margin:0;font-family:var(--mono);font-size:11.5px}
+  .appdetail .kv dt{color:var(--ink-4);margin:0}
+  .appdetail .kv dd{margin:0;color:var(--ink-2);overflow-wrap:anywhere}
+  .twrap{overflow-x:auto}
+  .state{font-family:var(--mono);font-size:10.5px;padding:1px 6px;border-radius:5px;background:var(--panel-3);border:1px solid var(--line);white-space:nowrap}
+  .state.STARTED{color:var(--ok);background:var(--ok-soft)}
+  .state.FAILED{color:var(--bad);background:var(--bad-soft)}
+
+  /* matrix */
+  .mtbl td:first-child{width:22%}
+  .mgroup{display:grid;grid-template-columns:170px minmax(0,1fr);gap:10px;padding:7px 0;border-top:1px dashed var(--line);align-items:baseline}
+  .mgroup:first-child{border-top:0}
+  .mgt{font-size:12.5px;color:var(--ink);font-weight:600}
+  .mgt span{display:block;font-family:var(--mono);font-size:9.5px;color:var(--ink-4);font-weight:400;letter-spacing:.06em;margin-top:1px}
+  .mgk{display:flex;flex-wrap:wrap;gap:4px}
+  .mgk code{font-size:10.5px;color:var(--ink-2);background:var(--panel-2);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+  .callout{border:1px solid var(--accent-line);background:var(--accent-soft);border-radius:10px;padding:10px 13px;font-size:12.6px;color:var(--ink-2);line-height:1.6}
+  .callout b{color:var(--ink)}
+  .callout code{font-size:11px}
+
+  /* logs */
+  .logtabs{display:flex;flex-wrap:wrap;gap:4px;padding:8px 12px;border-bottom:1px solid var(--line)}
+  .logtabs button{font-family:var(--mono);font-size:11px;padding:4px 9px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--ink-3);cursor:pointer}
+  .logtabs button:hover{background:var(--panel-2);color:var(--ink)}
+  .logtabs button.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-line)}
+  .logmeta{font-family:var(--mono);font-size:10px;color:var(--ink-4);padding:7px 14px;border-bottom:1px solid var(--line)}
+  .loglist{font-family:var(--mono);font-size:11.3px;line-height:1.75;padding:8px 14px;max-height:440px;overflow:auto}
+  .logline{padding:1px 0;border-bottom:1px dashed var(--line);word-break:break-all;color:var(--ink-2)}
+  .logline:last-child{border-bottom:0}
+  .lt{color:var(--ink-4);margin-right:5px}
+  .lb{font-size:9.5px;padding:0 4px;border-radius:4px;margin-right:4px;background:var(--panel-3);border:1px solid var(--line)}
+  .lb.blocked,.lb.block{color:var(--bad);background:var(--bad-soft)}
+  .lb.detected,.lb.detect{color:var(--warn);background:var(--warn-soft)}
+  .lm{color:var(--ink-3)}
+  .empty{padding:16px;color:var(--ink-3);font-size:12.5px}
+
+  /* help */
+  .helpgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .hcard{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:14px 15px;min-width:0}
+  .helpgrid>*{min-width:0}
+  .hcard h3{margin:0 0 5px;font-size:13.5px;font-weight:620}
+  .hcard p{margin:0 0 8px;font-size:12.5px;color:var(--ink-2);line-height:1.6}
+  .hcard ol,.hcard ul{margin:4px 0 8px;padding-left:18px;font-size:12.5px;color:var(--ink-2);line-height:1.65}
+  .hcard li{margin:2px 0}
+  .codewrap{position:relative;background:var(--code-bg);border:1px solid var(--code-line);border-radius:10px;overflow:hidden}
+  .codewrap .cw-h{display:flex;align-items:center;justify-content:space-between;padding:6px 10px 6px 13px;border-bottom:1px solid var(--code-line);font-family:var(--mono);font-size:10px;letter-spacing:.08em;color:var(--code-dim);text-transform:uppercase}
+  .copy{font-family:var(--mono);font-size:10px;letter-spacing:.04em;color:var(--code-dim);background:transparent;border:1px solid var(--code-line);border-radius:5px;padding:2px 7px;cursor:pointer}
+  .copy:hover{color:var(--code-ink);border-color:#33405a}
+  .codewrap pre{margin:0;padding:12px 14px;overflow-x:auto;font-family:var(--mono);font-size:11.8px;line-height:1.7;color:var(--code-ink);tab-size:2}
+
+  .foot{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--ink-3)}
+  .foot .fb{display:flex;align-items:center;gap:7px;color:var(--ink-2)}
+  .foot .fb svg{width:18px;height:18px}
+  .statusbar{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:7px 30px;border-top:1px solid var(--line);background:var(--panel);font-family:var(--mono);font-size:10.5px;color:var(--ink-3);letter-spacing:.02em}
+  .statusbar .sp{margin-left:auto}
+  .statusbar b{color:var(--ink-2);font-weight:500}
+  .toast{position:fixed;right:18px;bottom:18px;z-index:80;background:var(--ink);color:var(--bg);font-size:12.5px;padding:9px 14px;border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s;pointer-events:none;max-width:min(420px,80vw)}
+  .toast.show{opacity:1;transform:none}
+  .toast.err{background:var(--bad);color:#fff}
+
+  /* 2026-12-25：108 字段之外的额外面板（TLS / 原始 JSON / 回滚 / WAF 排除项） */
+  .advlinks{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px;font-size:11.5px;color:var(--ink-3)}
+  .advlinks a.tag{text-decoration:none}
+  .advlinks a.tag:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+  .jsonedit{width:100%;min-height:340px;margin:8px 0 0;padding:12px 13px;font-family:var(--mono);font-size:11.8px;line-height:1.6;border-radius:10px;border:1px solid var(--code-line);background:var(--code-bg);color:var(--code-ink);resize:vertical;tab-size:2;outline:none;white-space:pre;overflow:auto}
+  .jsonedit:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+  .jsonedit:disabled{opacity:.5}
+  .tlsgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;margin-top:4px}
+  .tfield{display:flex;flex-direction:column;gap:4px;min-width:0}
+  .tfield label{font-size:12.5px;font-weight:600;color:var(--ink)}
+  .tfield label code{font-size:10px;color:var(--ink-3);font-weight:400;margin-left:5px}
+  .tfield input[type=text],.tfield input[type=password],.tfield select{width:100%;font-family:var(--mono);font-size:11.8px;padding:6px 8px;border-radius:7px;border:1px solid var(--line-2);background:var(--panel);color:var(--ink);outline:none}
+  .tfield input:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+  .tfield small{font-size:11px;color:var(--ink-3);line-height:1.5}
+  .tfield.wide{grid-column:1/-1}
+  .ckrow{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-2);padding-top:20px}
+  .exclform{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:4px;align-items:end}
+  .exclform input{width:100%;font-family:var(--mono);font-size:11.5px;padding:5px 7px;border-radius:6px;border:1px solid var(--line-2);background:var(--panel);color:var(--ink);outline:none}
+  .exclform input:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+  .exclform label{display:flex;flex-direction:column;gap:3px;font-size:10px;color:var(--ink-3);font-family:var(--mono);min-width:0}
+  .exclform .btn{align-self:end;justify-self:start}
+  .subhead{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);margin:14px 0 6px}
+  .res-tight{margin-top:10px}
+  .mini{font-size:11.5px;color:var(--ink-3);line-height:1.55}
+
+  @media (max-width:1080px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.stats>div:nth-child(4){border-left:0}.stats>div:nth-child(n+4){border-top:1px solid var(--line)}.hotgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media (max-width:960px){
+    .app{grid-template-columns:1fr}
+    .side{position:relative;height:auto;border-right:0;border-bottom:1px solid var(--line);flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 16px}
+    .brand{border-bottom:0;padding:2px 4px}
+    nav.nav{flex-direction:row;overflow-x:auto;max-width:100%;gap:2px;order:3;width:100%;padding-bottom:2px}
+    nav.nav a{white-space:nowrap;padding:5px 8px;font-size:12.5px}
+    nav.nav a .n{display:none}
+    .side-foot{margin:0 0 0 auto;flex-direction:row;align-items:center;gap:6px}
+    .sidecard{display:none}
+    .topbar{padding:8px 16px}
+    .content{padding:18px 16px 80px}
+    .g2,.helpgrid{grid-template-columns:minmax(0,1fr)}
+    .runmeta{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .cfg-toolbar{top:48px}
+    .statusbar{padding:7px 16px}
+  }
+  @media (max-width:720px){
+    .frow{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"l b" "c c";row-gap:6px}
+    .fl{grid-area:l}.fe{grid-area:b}.fc{grid-area:c}
+    .hotgrid{grid-template-columns:1fr}
+    .mgroup{grid-template-columns:1fr;gap:2px}
+    .tlsgrid,.exclform{grid-template-columns:minmax(0,1fr)}
+    .ckrow{padding-top:0}
+  }
+  @media (max-width:640px){
+    .topbar{flex-wrap:wrap;gap:6px}
+    .topbar .pill{display:none}
+    .crumbs{font-size:11px}
+    .sechead{flex-wrap:wrap}
+    .side-foot{width:100%;margin:0;justify-content:flex-start}
+    .ov{padding:18px 16px}
+    .ov h1{font-size:25px}
+    .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .stats>div{border-left:0}
+    .stats>div:nth-child(even){border-left:1px solid var(--line)}
+    .stats>div:nth-child(n+3){border-top:1px solid var(--line)}
+    .runmeta{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .cfg-body{padding:4px 12px 6px}
+    .panel-h{flex-wrap:wrap;gap:4px}
+    .btn{font-size:12px;padding:7px 10px}
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-ov" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3" y="3" width="5.6" height="5.6" rx="1.2"/><rect x="11.4" y="3" width="5.6" height="5.6" rx="1.2"/><rect x="3" y="11.4" width="5.6" height="5.6" rx="1.2"/><rect x="11.4" y="11.4" width="5.6" height="5.6" rx="1.2"/></g></symbol>
+  <symbol id="i-cfg" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 6h14M3 10h14M3 14h14"/><circle cx="7" cy="6" r="1.8" fill="currentColor" stroke="none"/><circle cx="13" cy="10" r="1.8" fill="currentColor" stroke="none"/><circle cx="6.6" cy="14" r="1.8" fill="currentColor" stroke="none"/></g></symbol>
+  <symbol id="i-bolt" viewBox="0 0 20 20"><path d="M11 2 4.5 11H9l-1 7 7-9.6h-4.6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+  <symbol id="i-box" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M10 2.8 16.8 6v8L10 17.2 3.2 14V6z"/><path d="M3.4 6.2 10 9.4l6.6-3.2M10 9.4v7.6"/></g></symbol>
+  <symbol id="i-waf" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M10 2.4 16.4 5v4.6c0 3.6-2.5 6.6-6.4 8-3.9-1.4-6.4-4.4-6.4-8V5z"/><path d="m7 9.8 2 2 4-4.2"/></g></symbol>
+  <symbol id="i-matrix" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.8" y="3.6" width="14.4" height="12.8" rx="2"/><path d="M2.8 8h14.4M8 8v8.4"/></g></symbol>
+  <symbol id="i-log" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.6" y="3.6" width="14.8" height="12.8" rx="2"/><path d="m6.2 8 2 2-2 2M10 12.4h4"/></g></symbol>
+  <symbol id="i-help" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="10" cy="10" r="7"/><path d="M7.8 7.8a2.3 2.3 0 1 1 3.4 2c-.8.5-1.2 1-1.2 1.9"/><circle cx="10" cy="14.2" r=".8" fill="currentColor" stroke="none"/></g></symbol>
+  <symbol id="i-sun" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="10" cy="10" r="3.4"/><path d="M10 1.8v2M10 16.2v2M1.8 10h2M16.2 10h2M4.2 4.2l1.4 1.4M14.4 14.4l1.4 1.4M15.8 4.2l-1.4 1.4M5.6 14.4l-1.4 1.4"/></g></symbol>
+  <symbol id="i-moon" viewBox="0 0 20 20"><path d="M16.2 12.6A7.2 7.2 0 0 1 7.4 3.8 7.2 7.2 0 1 0 16.2 12.6z" fill="none" stroke="currentColor" stroke-width="1.4"/></symbol>
+</svg>
+
+<div class="app">
+  <aside class="side">
+    <a class="brand" href="#overview" aria-label="OWC 管理台概览">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--accent)"/><path d="M8 11.5 16 7l8 4.5v9L16 25l-8-4.5z" fill="none" stroke="#fff" stroke-width="1.9"/><path d="M8 11.5 16 16l8-4.5M16 16v9" fill="none" stroke="#fff" stroke-width="1.4" opacity=".8"/></svg>
+      <span class="brand-txt"><b>OWC 管理台</b><small id="sideVer">Admin Console</small></span>
+    </a>
+    <div>
+      <p class="navcap">Console</p>
+      <nav class="nav" id="nav" aria-label="页内导航">
+        <a href="#overview" data-sec="overview"><svg class="ic"><use href="#i-ov"/></svg>概览<span class="n">00</span></a>
+        <a href="#config" data-sec="config"><svg class="ic"><use href="#i-cfg"/></svg>配置中心<span class="n">01</span></a>
+        <a href="#hot" data-sec="hot"><svg class="ic"><use href="#i-bolt"/></svg>即时操作<span class="n">02</span></a>
+        <a href="#apps" data-sec="apps"><svg class="ic"><use href="#i-box"/></svg>应用管理<span class="n">03</span></a>
+        <a href="#waf" data-sec="waf"><svg class="ic"><use href="#i-waf"/></svg>WAF 状态<span class="n">04</span></a>
+        <a href="#runtime" data-sec="runtime"><svg class="ic"><use href="#i-matrix"/></svg>运行时<span class="n">05</span></a>
+        <a href="#matrix" data-sec="matrix"><svg class="ic"><use href="#i-matrix"/></svg>生效矩阵<span class="n">06</span></a>
+        <a href="#logs" data-sec="logs"><svg class="ic"><use href="#i-log"/></svg>日志<span class="n">07</span></a>
+        <a href="#help" data-sec="help"><svg class="ic"><use href="#i-help"/></svg>说明<span class="n">08</span></a>
+      </nav>
+    </div>
+    <div class="side-foot">
+      <div class="sidecard">
+        <p class="cap">Runtime</p>
+        <ul>
+          <li><span>状态</span><b><span class="dot"></span>运行中</b></li>
+          <li><span>管理面</span><b id="sideMgmt">127.0.0.1:9080</b></li>
+          <li><span>连接</span><b id="sideConn">未连接</b></li>
+          <li><span>Java</span><b id="sideJava">–</b></li>
+          <li><span>配置</span><code>server.json</code></li>
+        </ul>
+      </div>
+      <a class="side-link" href="/"><span>OWC 门户</span><span>↗</span></a>
+      <a class="side-link" href="api/overview"><span>/api/overview</span><span>JSON ↗</span></a>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumbs"><span>OWC</span><span>/</span><span>Admin Console</span><span>·</span><b id="crumb">Overview</b></div>
+      <div class="top-actions">
+        <span class="pill" id="connPill"><span class="dot off"></span>未连接管理面</span>
+        <button class="ico-btn" id="themeBtn" type="button" aria-label="切换深色 / 浅色主题" title="切换深色 / 浅色主题"><svg class="ic" id="themeIc"><use href="#i-moon"/></svg></button>
+      </div>
+    </header>
+
+    <main class="content" id="main">
+      <!-- 00 概览 -->
+      <section class="sec" id="overview">
+        <div id="ovBody"><div class="empty">载入中…</div></div>
+      </section>
+
+      <!-- 01 配置中心 -->
+      <section class="sec" id="config">
+        <div class="sechead">
+          <div>
+            <p class="eyebrow"><span class="num">01</span> Config Center</p>
+            <h2>配置中心：改哪一项，先看它要不要重启。</h2>
+            <p class="lede">直接编辑 <code>conf/server.json</code> 的常用与扩展配置。每项都带 <span class="badge b-hot">即时</span> / <span class="badge b-restart">重启</span> / <span class="badge b-unwired">未接入</span> 标注（未接入 = 运行时未读取的保留键，只读、保存拒绝）；保存前做类型 / 范围 / 枚举校验，写前备份 <code>server.json.bak</code> 并原子替换。下方另有 <b>108 字段之外</b> 的独立面板：<a href="#cfgTls" style="color:var(--accent)">TLS 证书</a>（<code>connectors[0].tls</code>）、<a href="#cfgRaw" style="color:var(--accent)">原始 JSON</a>（整文件编辑）、<a href="#cfgBackups" style="color:var(--accent)">配置回滚</a>——它们不改变 12 组 108 字段的计数。</p>
+          </div>
+        </div>
+        <div class="cfg-toolbar">
+          <span class="cnt">已修改 <b id="cfgDirty">0</b> 项</span>
+          <button class="btn pri sm" id="cfgSave" type="button" disabled>保存更改</button>
+          <button class="btn sm" id="cfgReset" type="button" disabled>重置更改</button>
+          <button class="btn sm" id="cfgReload" type="button">重新读取</button>
+          <span class="sp"></span>
+          <span class="cnt" id="cfgFileHint"></span>
+        </div>
+        <div class="advlinks">
+          <span>108 字段之外额外面板：</span>
+          <a class="tag" href="#cfgTls">TLS 证书</a>
+          <a class="tag" href="#cfgRaw">原始 JSON</a>
+          <a class="tag" href="#cfgBackups">配置回滚</a>
+          <a class="tag" href="#wafExcl">WAF 排除项</a>
+        </div>
+        <div class="cfgresult" id="cfgResult" hidden></div>
+        <div id="cfgGroups"><div class="empty">载入中…</div></div>
+
+        <!-- 01a · 108 字段之外：TLS 证书（connectors[0].tls） -->
+        <div class="panel" id="cfgTls" style="margin-top:14px">
+          <div class="panel-h"><span><b>TLS 证书</b> · 108 字段之外额外面板 · <code>connectors[0].tls</code></span><span id="tlsMeta">–</span></div>
+          <div class="panel-b">
+            <p class="note" style="margin-top:0">这是一块<b>独立于 108 字段 schema</b> 的 TLS 配置面板：读写 <code>connectors[0].tls</code>（<code>keyStore</code> / <code>keyStoreType</code> / <code>keyStorePassword</code> / <code>keyPassword</code> / <code>hsts</code> / <code>protocols</code> / <code>cipherSuites</code>）。口令读取时脱敏为 <code>***</code>；保存时保留 <code>***</code> 表示不改原值；清空 <code>keyStore</code> 保存 = 关闭 TLS（移除 <code>tls</code> 段与口令）。<b>写盘后需重启</b>（<code>bin/owc restart</code>）；保存时按 <code>TlsContextFactory</code> 的规则校验（文件存在、协议白名单、弱套件、默认口令、keystore/私钥可加载）。<br><b>WAF block 模式提示：</b>管理台写请求含任意口令/JSON 时可能被 CRS 规则误拦（403 HTML）；请在「WAF 排除项 → allow」放行 <code>^/admin-console/api/</code>（管理台已有 loopback + admin token 守卫）或先把 WAF 切到 detect。</p>
+            <div id="tlsWarn"></div>
+            <div class="tlsgrid" id="tlsForm">
+              <div class="tfield"><label for="tlsKeyStore">keyStore <code>connectors.0.tls.keyStore</code></label><input id="tlsKeyStore" type="text" spellcheck="false" placeholder="如 conf/tls/server.p12（相对 OWC_HOME；留空 = 不启用 TLS）"><small>keystore 路径；相对路径按 OWC_HOME 解析。存在 keyStore 即启用 HTTPS 连接器。</small></div>
+              <div class="tfield"><label for="tlsKeyStoreType">keyStoreType <code>keyStoreType</code></label><input id="tlsKeyStoreType" type="text" spellcheck="false" placeholder="PKCS12"><small>常用 PKCS12 / JKS / JCEKS（默认 PKCS12）。</small></div>
+              <div class="tfield"><label for="tlsKeyStorePassword">keyStorePassword <code>keyStorePassword</code></label><input id="tlsKeyStorePassword" type="password" autocomplete="new-password" spellcheck="false" placeholder="未设置"><small>已设置时显示 ***；保持 *** 不改原值，输入新值即替换，清空则移除该口令。</small></div>
+              <div class="tfield"><label for="tlsKeyPassword">keyPassword <code>keyPassword</code></label><input id="tlsKeyPassword" type="password" autocomplete="new-password" spellcheck="false" placeholder="未设置（回退 keyStorePassword）"><small>私钥口令；留空/清空则回退 keyStorePassword。</small></div>
+              <div class="tfield wide"><label for="tlsProtocols">protocols <code>protocols</code></label><input id="tlsProtocols" type="text" spellcheck="false" placeholder="TLSv1.3, TLSv1.2"><small>逗号分隔；仅允许 TLSv1.3 / TLSv1.2（白名单）。</small></div>
+              <div class="tfield wide"><label for="tlsCipherSuites">cipherSuites <code>cipherSuites</code></label><input id="tlsCipherSuites" type="text" spellcheck="false" placeholder="留空 = JVM 默认套件（拒绝 NULL/EXPORT/ANON/3DES/RC4 等弱算法）"><small>逗号分隔的 JSSE 套件名；留空使用 JVM 默认（仍受弱算法拒绝校验）。</small></div>
+              <div class="ckrow"><label class="switch"><input id="tlsHsts" type="checkbox"><span></span></label><span>HSTS（<code>hsts</code>）：仅 HTTPS 响应输出 Strict-Transport-Security</span></div>
+            </div>
+            <div class="connrow" style="margin-top:10px">
+              <button class="btn sm" id="tlsReload" type="button">重新读取</button>
+              <button class="btn pri sm" id="tlsSave" type="button" disabled>保存 TLS 配置（重启生效）</button>
+              <span class="connstate" id="tlsState">–</span>
+            </div>
+            <div id="tlsResult" hidden></div>
+          </div>
+        </div>
+
+        <!-- 01b · 108 字段之外：原始 JSON 编辑 -->
+        <div class="panel" id="cfgRaw" style="margin-top:14px">
+          <div class="panel-h"><span><b>原始 JSON</b> · 108 字段之外额外面板 · 整文件编辑</span><span id="rawMeta">–</span></div>
+          <div class="panel-b">
+            <p class="note" style="margin-top:0"><b>仅 admin 角色 token 可读取 / 保存。</b><code>GET /admin-console/api/config/raw</code> 返回<b>未脱敏原文</b>（含真实密码），只显示在当前页面内存中；<code>POST</code> 保存时做 JSON 语法 + 轻量结构校验（根节点必须是对象；<code>connectors</code> 必须是非空数组；各顶层分组必须为对象），写前备份 <code>server.json.bak</code> + 时间戳备份并原子替换。保存后<b>不热加载</b>：除 <code>waf.enabled</code>/<code>waf.mode</code> 会尝试经管理面热应用外，其余键需重启（<code>bin/owc restart</code>）。原始 JSON 不受 108 字段 schema 的枚举 / 范围校验约束，也不改变 108 字段计数。<br><b>WAF block 模式提示：</b>原始 JSON 正文包含整份 <code>server.json</code>，在 WAF block 模式下会被 CRS 规则误拦（实测 942550 JSON-Based SQL Injection / 921130 HTTP Response Splitting → 403 HTML，请求到不了本接口）。请在「WAF 排除项 → allow」添加 <code>path: ^/admin-console/api/</code> 并保存重载（管理台已有 loopback + admin token 守卫），或先切 detect。</p>
+            <div class="connrow">
+              <button class="btn sm" id="rawLoad" type="button">读取原始 JSON</button>
+              <button class="btn pri sm" id="rawSave" type="button" disabled>保存原始 JSON</button>
+              <span class="connstate" id="rawState">未加载（需要 admin token）</span>
+            </div>
+            <textarea id="rawEditor" class="jsonedit" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="server.json 原始 JSON" disabled placeholder="先连接管理面并输入 admin 角色 token，再点「读取原始 JSON」…"></textarea>
+            <div id="rawResult" hidden></div>
+          </div>
+        </div>
+
+        <!-- 01c · 108 字段之外：配置回滚 -->
+        <div class="panel" id="cfgBackups" style="margin-top:14px">
+          <div class="panel-h"><span><b>配置回滚</b> · 备份版本（<code>server.json</code> + <code>exclusions.json</code>）</span><span id="bakMeta">–</span></div>
+          <div class="panel-b">
+            <p class="note" style="margin-top:0">每次写入 <code>server.json</code> 前：先把当前文件备份为 <code>server.json.bak</code>（上一版），并保留带时间戳的 <code>server.json.bak-&lt;yyyyMMdd-HHmmss&gt;</code> 快照（最近 12 份）。<b>回滚</b>（admin token）会先把当前文件同样备份，再原子替换为所选备份：<code>server.json.bak</code> 成为「回滚前状态」，可再次回滚。回滚只替换 <code>server.json</code>，<b>需重启生效</b>；<code>conf/waf/state.json</code> 的 WAF 覆盖仍优先。<br><b>2026-12-26 起回滚可联动 WAF 排除项：</b>每次保存 <code>exclusions.json</code> 也留 <code>exclusions.json.bak</code> + <code>exclusions.json.bak-&lt;时间戳&gt;</code> 快照（最近 12 份，见下方列表，可<b>单独恢复</b>）。勾选下方「同时恢复 WAF 排除项」后回滚 <code>server.json</code> 时：优先恢复<b>同刻</b> <code>exclusions.json.bak-&lt;stamp&gt;</code>（由 <code>from</code> 的时间戳匹配），找不到则回退 <code>exclusions.json.bak</code>，再找不到则仅回滚 <code>server.json</code> 并提示；恢复后尝试 <code>waf reload</code> 即时重载。<b>不勾选 / 不传 <code>includeExclusions</code> 时行为与之前完全一致（只回滚 server.json）</b>。<br><b>WAF block 模式提示：</b>回滚请求的 <code>from</code> / <code>exclusionsFrom</code> 字段若被 CRS 当作路径穿越探测（如 <code>../</code>）会被 930110 误拦为 403 HTML；正常备份名不会被拦，若仍被拦请先放行 <code>^/admin-console/api/</code> 或切 detect。</p>
+            <div id="bakBody"><div class="empty">载入中…</div></div>
+            <div class="ckrow" style="margin:10px 0 4px"><label class="switch"><input id="rbIncludeExcl" type="checkbox" checked><span></span></label><span>回滚 <code>server.json</code> 时<b>同时恢复对应的 WAF 排除项快照</b>（同刻 → 回退 <code>exclusions.json.bak</code> → 找不到则仅回滚 server.json 并提示）</span></div>
+            <div class="subhead" style="margin-top:6px">WAF 排除项快照 · <code>exclusions.json</code> <span id="bakExclMeta" style="text-transform:none;letter-spacing:0">–</span></div>
+            <div id="bakExclBody"><div class="empty">载入中…</div></div>
+            <div class="connrow" style="margin-top:10px">
+              <button class="btn sm" id="bakReload" type="button">刷新备份列表</button>
+              <span class="connstate" id="bakState">–</span>
+            </div>
+            <div id="bakResult" hidden></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 02 即时操作 -->
+      <section class="sec" id="hot">
+        <div class="sechead">
+          <div>
+            <p class="eyebrow"><span class="num">02</span> Hot Operations</p>
+            <h2>即时操作：不用重启的那些事。</h2>
+            <p class="lede">WAF 开关 / 模式 / 重置 / 重载规则与应用重载、卸载、部署，经 OWC 管理面 REST 执行。<b>先连接管理面</b>（Bearer token 只在当前标签页的 sessionStorage 中，不落盘、不写日志）。</p>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><span><b>管理面连接</b> · management REST</span><span>Bearer token</span></div>
+          <div class="panel-b">
+            <div class="connrow">
+              <input id="tokenInput" type="password" autocomplete="off" spellcheck="false" placeholder="管理面 token（bin/owc-cli user-add --name admin --roles admin 生成）" aria-label="管理面 token">
+              <button class="btn acc sm" id="connBtn" type="button">连接</button>
+              <button class="btn sm" id="connClear" type="button">清除</button>
+              <span class="connstate" id="connState">未连接</span>
+            </div>
+            <p class="note">管理面默认 <code>http://127.0.0.1:9080</code>（仅本机）。token 由 <code>bin/owc-cli user-add --name admin --roles admin</code> 生成（一次性显示；写入 <code>conf/mgmt-users</code> 后需重启管理面才载入新用户）。连接只验证 <code>GET /api/v1/status</code>（VIEWER）；WAF 写操作需 <code>admin</code> 角色、重载/应用操作需 <code>operator</code> 及以上。</p>
+          </div>
+        </div>
+        <div class="grid g3" style="margin-top:12px">
+          <div class="opcard">
+            <h4><span class="badge b-hot">即时</span> WAF 启用 / 关闭</h4>
+            <p>写 <code>conf/waf/state.json</code> 并立即重建 WAF 运行态；等价 <code>owc-cli waf enable|disable</code>。</p>
+            <div class="opbtns"><button class="btn sm" type="button" data-waf="enable">启用</button><button class="btn sm" type="button" data-waf="disable">关闭</button></div>
+          </div>
+          <div class="opcard">
+            <h4><span class="badge b-hot">即时</span> WAF 模式</h4>
+            <p>detect 只记录、block 命中即阻断；<code>state.json</code> 的 mode 覆盖 <code>server.json</code> 默认值。</p>
+            <div class="opbtns"><button class="btn sm" type="button" data-waf="mode:detect">detect</button><button class="btn sm" type="button" data-waf="mode:block">block</button><button class="btn sm" type="button" data-waf="mode:off">off</button></div>
+          </div>
+          <div class="opcard">
+            <h4><span class="badge b-hot">即时</span> 规则重载 / 状态重置</h4>
+            <p>reload：重读 <code>rulesets/</code> + <code>custom/</code> + <code>exclusions.json</code>（失败保留旧版）。reset：清除 state 覆盖，回到 server.json 默认。</p>
+            <div class="opbtns"><button class="btn sm" type="button" data-waf="reload">重载规则</button><button class="btn sm" type="button" data-waf="reset">重置状态</button></div>
+          </div>
+        </div>
+        <div class="panel" style="margin-top:12px">
+          <div class="panel-h"><span><b>当前 WAF 运行态</b> · state.json / config</span><span id="hotState">–</span></div>
+          <div class="panel-b" id="hotNow"><span class="connstate">载入中…</span></div>
+          <div class="outbox" id="hotResult" hidden></div>
+        </div>
+      </section>
+
+      <!-- 03 应用管理 -->
+      <section class="sec" id="apps">
+        <div class="sechead">
+          <div>
+            <p class="eyebrow"><span class="num">03</span> Applications</p>
+            <h2>应用管理：详情、启停、上传、部署、重载、卸载。</h2>
+            <p class="lede">精确的运行态来自管理面 <code>GET /api/v1/applications</code>（需连接）；点「详情」读单应用 <code>GET /api/v1/applications/{ctx}</code>；已连接时可对单应用 <b>启动 / 停止</b>（<code>POST /api/v1/applications/{ctx}/start|stop</code>）、重载、卸载；也可<b>上传 WAR 并部署</b>（multipart → 管理面 <code>POST /api/v1/applications</code>）。未连接时只列出 <code>apps/</code> 里的文件。war 名 = 上下文（<code>ROOT.war</code> 固定为本 OWC 门户）；放入 <code>apps/</code> 也会被自动部署（≤10s）。</p>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><span><b>已部署应用</b> · live</span><span><button class="btn sm" id="appsRefresh" type="button">刷新</button></span></div>
+          <div id="appsBody"><div class="empty">载入中…</div></div>
+          <div class="panel-b" style="border-top:1px solid var(--line)">
+            <div class="connrow">
+              <input id="appPath" type="text" spellcheck="false" placeholder="部署路径（管理面所在机器上的 WAR / 目录；如 apps/hello.war、apps/hello 或绝对路径）" aria-label="部署路径">
+              <button class="btn sm" id="appDeploy" type="button">部署</button>
+            </div>
+            <p class="note">部署 = <code>POST /api/v1/applications {"path":"…"}</code>（operator+）。支持 <b>WAR</b> 与 <b>exploded 目录</b>：路径在 <code>apps/</code> 内 → 自动部署管理（持久，重启自动发现；建议直接拷入 <code>apps/</code>，≤10s 生效）；路径在 <code>apps/</code> 外 → 手工部署（运行期有效，<code>autoDeploy=true</code> 时扫描器同样监控源变更/源删除；重启后需重新部署）。卸载不会删除源文件；<code>apps/</code> 内同一 context 的目录优先于 WAR。</p><br>每行操作：<b>详情</b>（<code>GET /api/v1/applications/{ctx}</code>，显示 contextPath / state / sourcePath / message / deployTime / updatedAt）、<b>启动 / 停止</b>（<code>POST …/{ctx}/start|stop</code>；停止不卸载，可再次启动）、<b>重载</b>、<b>卸载</b>。根应用 <code>/</code> 不支持单应用详情 / 启停（管理面以 <code>{ctx}</code> 段寻址，ROOT 没有 ctx 段）——使用列表状态或重启。</p>
+            <div class="subhead">上传 WAR 并部署 · <code>POST /api/applications/upload</code>（multipart/form-data 原样转发 → 管理面 <code>POST /api/v1/applications</code>）</div>
+            <div class="connrow">
+              <input id="appUploadFile" type="file" accept=".war" aria-label="选择 WAR 文件">
+              <button class="btn pri sm" id="appUpload" type="button">上传 WAR 并部署</button>
+              <span class="connstate" id="appUploadState">未选择文件</span>
+            </div>
+            <p class="note">字段名 <code>file</code>（或 <code>war</code>），文件名须为 <code>&lt;name&gt;.war</code>（字母 / 数字 / <code>._-</code>）。服务端读取 multipart 原始字节 + <code>Content-Type</code>（含 boundary）原样转发给管理面并带 <code>X-OWC-Token</code>；WAR 写入管理面 <code>apps/&lt;文件名&gt;</code> 后立即部署（<code>201</code>）。<b>守卫与上限：</b>需 <b>admin token</b>（无 → 401、不足 → 403）、非回环 HTTP → 403；本台转发上限 <b>64 MiB</b>（与管理面一致）；<b>但业务连接器 <code>limits.maxRequestBodySize</code> 默认 10 MiB 会先生效</b>——上传更大的 WAR 前请在 01 配置中心调大该项并重启。上传失败（管理面 4xx/5xx）会在结果框显示 <code>error/message</code>；被管理面拒绝的部署不写审计。</p>
+          </div>
+        </div>
+        <div class="outbox" id="appsResult" hidden></div>
+      </section>
+
+      <!-- 04 WAF 状态 -->
+      <section class="sec" id="waf">
+        <div class="sechead">
+          <div>
+            <p class="eyebrow"><span class="num">04</span> WAF Status</p>
+            <h2>WAF 状态：生效值、规则集与统计。</h2>
+            <p class="lede">连接管理面后显示 <code>GET /api/v1/waf/status</code> 的实时视图；未连接时显示由 <code>server.json</code> 与 <code>conf/waf/state.json</code> 推断的本地预览。下方另有 <b>WAF 排除项</b> 面板（<code>conf/waf/exclusions.json</code> 的 rules / allow 增删与重载），同样不属于 108 字段 schema。</p>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><span><b>WAF 运行态</b> · live / local preview</span><span id="wafSrc">–</span></div>
+          <div class="panel-b" id="wafBody"><div class="empty">载入中…</div></div>
+        </div>
+
+        <!-- 04a · WAF 排除项（conf/waf/exclusions.json；独立于 108 字段） -->
+        <div class="panel" id="wafExcl" style="margin-top:12px">
+          <div class="panel-h"><span><b>WAF 排除项</b> · <code>exclusions.json</code>（rules / allow）</span><span id="exclMeta">–</span></div>
+          <div class="panel-b">
+            <p class="note" style="margin-top:0">读写 <code>conf/waf/exclusions.json</code>（按 <code>waf.rulesDir</code> / <code>waf.exclusionsFile</code> 解析生效路径；属于 WAF 文件而非 108 字段）。<b>rules</b> = 按 <code>ruleIds</code> / <code>path</code> / <code>arg</code> / <code>method</code> 排除指定规则；<b>allow</b> = 整请求白名单（<code>path</code> 或 <code>ip</code>）。保存前校验（正则、日期、IP/CIDR、至少一个条件、防止空条件排除全部规则）；写前备份 <code>exclusions.json.bak</code> + 时间戳快照 <code>exclusions.json.bak-&lt;yyyyMMdd-HHmmss&gt;</code>（最近 12 份），整文件原子替换；保存后自动调用管理面 <code>POST /api/v1/waf/reload</code> 即时重载（失败会在结果中提示，文件已写入）。<b>快照回滚</b>：<code>POST /api/waf/exclusions/rollback</code> 可单独恢复排除项快照；「01 配置回滚」面板也支持回滚 <code>server.json</code> 时联动恢复（<code>includeExclusions</code>）。<b>写入需 admin token</b>；读取为 loopback 可读（远程同其它读接口）。<br><b>与 WAF block 模式的重要集成点：</b>管理台自身写请求携带任意 JSON / 口令时会被 CRS 误拦（如原始 JSON 942550 / 921130、回滚探测 930110、TLS 字段 942340 / 942370 → 403 HTML）。建议保留一条 allow：<code>path: ^/admin-console/api/</code>（管理台已有 loopback + admin token 守卫，WAF 不是其访问控制）；可点下方「填入管理台 API allow」快速添加。<b>新版 OWC</b> 的 WAF 内置默认放行 <code>^/admin-console/api/</code>（不计入 <code>exclusions.allow</code> 计数），由 <code>server.json</code> 的 <code>waf.defaultExclusions</code>（默认 true，重启生效）控制；此处的显式 allow 仍兼容旧版 / 可保留。</p>
+            <div id="exclBody"><div class="empty">载入中…</div></div>
+            <div class="subhead">添加规则排除 · rules[]</div>
+            <div class="exclform">
+              <label>ruleIds（逗号分隔，可空）<input id="exRuleIds" type="text" placeholder="942100, 941100" spellcheck="false"></label>
+              <label>path 正则<input id="exRulePath" type="text" placeholder="^/api/search$" spellcheck="false"></label>
+              <label>arg 正则<input id="exRuleArg" type="text" placeholder="^q$" spellcheck="false"></label>
+              <label>method<input id="exRuleMethod" type="text" placeholder="POST" spellcheck="false"></label>
+              <label>expires（YYYY-MM-DD）<input id="exRuleExpires" type="text" placeholder="2027-01-31" spellcheck="false"></label>
+              <button class="btn sm" id="exAddRule" type="button">添加规则排除</button>
+              <label style="grid-column:1/-1">reason（可选）<input id="exRuleReason" type="text" placeholder="误报说明 / 工单号" spellcheck="false"></label>
+            </div>
+            <div class="subhead">添加整请求白名单 · allow[] <button class="btn sm" id="exPreloadSelf" type="button" style="margin-left:8px">填入管理台 API allow</button></div>
+            <div class="exclform">
+              <label>path 正则<input id="exAllowPath" type="text" placeholder="^/health$" spellcheck="false"></label>
+              <label>ip / CIDR（逗号分隔）<input id="exAllowIp" type="text" placeholder="10.0.0.0/8" spellcheck="false"></label>
+              <label>expires（YYYY-MM-DD）<input id="exAllowExpires" type="text" placeholder="2027-01-31" spellcheck="false"></label>
+              <label>reason（可选）<input id="exAllowReason" type="text" placeholder="健康检查" spellcheck="false"></label>
+              <button class="btn sm" id="exAddAllow" type="button">添加白名单</button>
+            </div>
+            <div class="connrow" style="margin-top:12px">
+              <button class="btn sm" id="exclReload" type="button">重新读取</button>
+              <button class="btn pri sm" id="exclSave" type="button" disabled>保存排除项并重载</button>
+              <span class="connstate" id="exclState">–</span>
+            </div>
+            <div id="exclResult" hidden></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 05 运行时 -->
+      <section class="sec" id="runtime">
+        <div class="sechead">
+          <div>
+            <p class="eyebrow"><span class="num">05</span> Runtime</p>
+            <h2>运行时：线程、连接与只读配置视图。</h2>
+            <p class="lede">连接管理面后从 <code>GET /api/v1/threads</code>、<code>GET /api/v1/connections</code>、<code>GET /api/v1/config</code> 读取运行时视图（只读；JVM 线程 + HTTP worker 池 + 活跃连接 + 脱敏配置）。</p>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><span><b>线程</b> · <code>/api/v1/threads</code></span><span id="rtThreadsMeta">—</span></div>
+          <div class="panel-b" id="rtThreadsBody"><div class="empty">连接管理面后读取…</div></div>
+        </div>
+        <div class="panel" style="margin-top:12px">
+          <div class="panel-h"><span><b>连接</b> · <code>/api/v1/connections</code></span><span id="rtConnsMeta">—</span></div>
+          <div class="panel-b" id="rtConnsBody"><div class="empty">连接管理面后读取…</div></div>
+        </div>
+        <div class="panel" style="margin-top:12px">
+          <div class="panel-h"><span><b>配置只读视图</b> · <code>/api/v1/config</code></span><span id="rtConfigMeta">—</span></div>
+          <div class="panel-b" id="rtConfigBody"><div class="empty">连接管理面后读取…</div></div>
+        </div>
+      </section>
+
+      <!-- 06 生效矩阵 -->
+      <section class="sec" id="matrix">
+        <div class="sechead">
+          <div>
+            <p class="eyebrow"><span class="num">06</span> Effect Matrix</p>
+            <h2>生效矩阵：即时 / 重载 / 重启。</h2>
+            <p class="lede">这是本管理台的核心约定，也是 OWC 的真实行为：<b>保存 <code>server.json</code> 不会触发任何热加载</b>；只有 WAF 控制面（开关 / 模式 / 规则重载）与应用部署类操作可以在不重启的情况下改变运行态。</p>
+          </div>
+        </div>
+        <div class="callout" style="margin-bottom:12px"><b>一句话记住：</b>WAF 开关 / 模式 / 规则排除 / 规则包 / 应用部署 → <b>即时</b>（经管理面）；<code>server.json</code> 其余键、<code>mgmt-users</code>、运行时选择 → <b>重启</b>。WAF 的 <code>enabled</code>/<code>mode</code> 例外：可通过控制面即时生效，<code>server.json</code> 里写的是「下次启动默认值」。</div>
+        <div class="panel">
+          <div class="panel-h"><span><b>即时生效</b> · 无需重启进程</span><span>hot / reload</span></div>
+          <div class="twrap">
+            <table class="tbl mtbl">
+              <thead><tr><th>操作 / 配置</th><th>如何触发</th><th>说明</th></tr></thead>
+              <tbody>
+                <tr><td>WAF 启用 / 关闭<br><code>waf.enabled</code></td><td>管理面 <code>POST /api/v1/waf/enable|disable</code><br>或 <code>owc-cli waf enable|disable</code></td><td><span class="badge b-hot">即时</span> 写 <code>conf/waf/state.json</code>；state 覆盖 <code>server.json</code> 的默认值。</td></tr>
+                <tr><td>WAF 模式<br><code>waf.mode</code></td><td><code>POST /api/v1/waf/mode {"mode":"off|detect|block"}</code><br>或 <code>owc-cli waf mode …</code></td><td><span class="badge b-hot">即时</span> detect 只记录、block 阻断、off 关闭。保存本页配置中心里的 <code>waf.enabled</code>/<code>waf.mode</code> 后若已连接 token，会自动热应用。</td></tr>
+                <tr><td>WAF 规则 / 排除 / blocklist 内容<br><code>conf/waf/rulesets/</code> <code>custom/</code> <code>exclusions.json</code> <code>blocklist.json</code></td><td><code>POST /api/v1/waf/reload</code><br>或 <code>owc-cli waf reload</code></td><td><span class="badge b-reload">重载</span> 重新编译并原子替换；失败保留旧版本。blocklist 内容改动同样在 reload 时重读（其 enabled 等配置仍在启动时固化）。</td></tr>
+                <tr><td>规则包更新 / 回滚</td><td><code>waf update --check|--apply</code> · <code>waf rollback</code><br>（管理面 <code>/api/v1/waf/update|rollback</code>）</td><td><span class="badge b-reload">重载</span> 写入 <code>conf/waf/rulesets/</code> 后自动重载；需 <code>waf.update.enabled=true</code>（该项本身要重启才装配调度器）。</td></tr>
+                <tr><td>WAF 状态重置</td><td><code>POST /api/v1/waf/reset</code> · <code>owc-cli waf reset</code></td><td><span class="badge b-hot">即时</span> 清除 state.json 覆盖，回到 <code>server.json</code> 的 enabled / mode。</td></tr>
+                <tr><td>应用部署 / 重载 / 卸载</td><td>WAR / exploded 目录拷入 <code>apps/</code>（自动部署 ≤10s；同名目录优先于 WAR）<br>管理面 <code>POST /api/v1/applications*</code> · <code>owc-cli deploy|reload|undeploy</code>（支持 apps/ 内目录或任意服务端目录路径）</td><td><span class="badge b-hot">即时</span> 部署 / 重载 / 卸载在运行期生效；不重启进程。</td></tr>
+                <tr><td>日志 / 审计 / WAF 事件</td><td>直接读 <code>logs/</code>；本页「日志」区块刷新即可</td><td><span class="badge b-hot">即时</span> 只读视图，无副作用。</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel" style="margin-top:12px">
+          <div class="panel-h"><span><b>必须重启生效</b> · <code>server.json</code> 的其余键</span><span>restart</span></div>
+          <div class="panel-b">
+            <p class="note" style="margin:0 0 8px">以下配置在进程启动时读取并装配到各组件（连接器、会话、部署器、管理面、JSP、WebSocket、WAF 引擎……），运行期不重新读取 <code>server.json</code>。在本页保存后，需要 <code>bin/owc restart</code>（或 <code>bin/owc stop && bin/owc start</code>）才生效；本页保存结果会逐项列出。</p>
+            <div id="matrixRestart"><div class="empty">载入配置项…</div></div>
+            <div class="mgroup" style="margin-top:8px;border-top:1px solid var(--line);padding-top:10px"><div class="mgt">其它（非 server.json）<span>非配置文件</span></div><div class="mgk"><code>conf/mgmt-users（owc-cli user-add）</code><code>OWC_JAVA_HOME / runtime/</code><code>bin/owc run --port N（临时覆盖）</code><code>waf.update.enabled 等 WAF 启动装配项</code></div></div>
+          </div>
+        </div>
+        <div class="panel" style="margin-top:12px">
+          <div class="panel-h"><span><b>未接入（保留键）</b> · 当前 0 个</span><span>unwired</span></div>
+          <div class="panel-b">
+            <p class="note" style="margin:0 0 8px"><b>2026-12-26 第五轮起：</b><code>server.pidFile</code> 已由启动脚本（<code>bin/owc start/stop/status</code> / <code>owc.ps1</code>）读取 → 12 组 108 字段<b>全部接入</b>（即时 2 / 重启 106 / 未接入 0）。未接入保留键清单为空；<code>host.unpackWars</code>、<code>management.usersFile</code> 与 WAF 登录 / 响应 / 更新共 16 键已纳入 schema（2026-12-30 P2），<code>host.reloadable</code> 等仍在 schema 外按文档说明。文档已同步：<code>docs/deployment/configuration.md</code> §4 / <code>docs/design/admin-console-design.md</code> §3。</p>
+            <div id="matrixUnwired"><div class="empty">载入配置项…</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 07 日志 -->
+      <section class="sec" id="logs">
+        <div class="sechead">
+          <div>
+            <p class="eyebrow"><span class="num">07</span> Logs</p>
+            <h2>日志：本地只读文件 + 管理面日志尾部。</h2>
+            <p class="lede">上方只读查看 <code>logs/waf.log</code>、<code>logs/audit.jsonl</code>、<code>logs/owc.log</code> 的最近若干行（无需 token）；下方<b>管理面日志尾部</b>经 <code>POST /api/mgmt</code> 调 <code>GET /api/v1/logs?name=owc|access|audit|waf&amp;tail=…</code>（<b>operator 及以上 token</b>，返回行已脱敏）。</p>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="logtabs" id="logTabs">
+            <button type="button" data-log="waf" class="on">WAF 事件</button>
+            <button type="button" data-log="audit">审计 audit.jsonl</button>
+            <button type="button" data-log="owc">服务日志 owc.log</button>
+          </div>
+          <div class="logmeta" id="logMeta">–</div>
+          <div class="loglist" id="logOut"><div class="empty">载入中…</div></div>
+        </div>
+
+        <!-- 07b · 管理面日志尾部（GET /api/v1/logs；operator+；已脱敏） -->
+        <div class="panel" id="mgmtLogs" style="margin-top:12px">
+          <div class="panel-h"><span><b>管理面日志尾部</b> · <code>GET /api/v1/logs</code>（operator+）</span><span id="mLogMeta">–</span></div>
+          <div class="panel-b">
+            <div class="connrow">
+              <label>日志名 <select id="mLogName" aria-label="管理面日志名">
+                <option value="owc">owc · owc.log</option>
+                <option value="access">access · access.log</option>
+                <option value="audit">audit · audit.jsonl</option>
+                <option value="waf">waf · waf.log</option>
+              </select></label>
+              <label>尾部行数 <select id="mLogTail" aria-label="尾部行数">
+                <option value="50">50</option>
+                <option value="200" selected>200</option>
+                <option value="500">500</option>
+              </select></label>
+              <button class="btn sm" id="mLogLoad" type="button">读取管理面日志</button>
+              <span class="connstate" id="mLogState">未连接（需要 operator 及以上 token）</span>
+            </div>
+            <p class="note">经 <code>POST /api/mgmt</code> → <code>GET /api/v1/logs?name=owc|access|audit|waf&amp;tail=50|200|500</code>（<b>operator 及以上 token</b>；<code>tail</code> 上限 2000）。<code>lines</code> 已由管理面脱敏（Bearer 凭据 / token / password / secret / api_key / credential → <code>***</code>）。<code>access</code> 日志仅在配置启用 accessLog 时才存在；文件不存在时返回 <code>exists:false</code> 与空列表。<b>未连接时上方本地只读三文件区仍可用</b>；token 不足（viewer）会显示 403 提示。</p>
+            <div class="loglist" id="mLogOut"><div class="empty">连接管理面（operator+）后读取…</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 08 说明 -->
+      <section class="sec" id="help">
+        <div class="sechead">
+          <div>
+            <p class="eyebrow"><span class="num">08</span> Guide</p>
+            <h2>怎么用：三步上手 + 命令等价物。</h2>
+          </div>
+        </div>
+        <div class="helpgrid">
+          <div class="hcard">
+            <h3>1 · 连接管理面（即时操作需要）</h3>
+            <p>在 <code>owc-0.8.6/</code> 目录生成一次性 token（写入 <code>conf/mgmt-users</code>，建议之后重启使新用户载入）：</p>
+            <div class="codewrap"><div class="cw-h"><span>shell</span><button class="copy" type="button" data-copy>复制</button></div><pre><code>bin/owc-cli user-add --name admin --roles admin
+# 复制输出的 TOKEN → 本页「即时操作 → 管理面连接」→ 连接</code></pre></div>
+            <p style="margin-top:8px">管理面默认 <code>127.0.0.1:9080</code>（<code>server.json</code> 的 <code>management.port</code>）。token 只存在浏览器当前标签页的 <code>sessionStorage</code>，关闭标签页即忘；不写 localStorage、不写日志。</p>
+          </div>
+          <div class="hcard">
+            <h3>2 · 改配置（绝大多数要重启）</h3>
+            <ol>
+              <li>在「配置中心」改字段 → 保存更改（类型 / 范围 / 枚举校验；未知键拒绝）。</li>
+              <li>保存前备份 <code>conf/server.json.bak</code>，随后原子替换 <code>conf/server.json</code>。</li>
+              <li>结果面板会列出 <b>重启生效</b> 的键；执行 <code>bin/owc restart</code> 后生效。</li>
+              <li><span class="badge b-hot">即时</span> 的 <code>waf.enabled</code> / <code>waf.mode</code>：已连接 token 时保存即调用 WAF 控制面热应用；否则可到「即时操作」应用，或随重启生效。</li>
+            </ol>
+            <p><b>WAF 即时项的注意点：</b><code>conf/waf/state.json</code> 的覆盖值优先于 <code>server.json</code>；想回到 server.json 的默认值，用「重置状态」（<code>waf reset</code>）。</p>
+          </div>
+          <div class="hcard">
+            <h3>3 · CLI 等价命令</h3>
+            <div class="codewrap"><div class="cw-h"><span>owc-cli</span><button class="copy" type="button" data-copy>复制</button></div><pre><code>bin/owc-cli status  --token &lt;TOKEN&gt;
+bin/owc-cli waf status | rules --detail
+bin/owc-cli waf enable | disable
+bin/owc-cli waf mode detect | block
+bin/owc-cli waf reload            # 重读规则 / 排除 / blocklist
+bin/owc-cli waf reset             # 清 state 覆盖
+bin/owc-cli apps
+bin/owc-cli deploy   apps/hello.war        # WAR（也可写 apps/hello 目录）
+cp examples/hello.war apps/                 # 或直接拷入 apps/ 等自动部署
+bin/owc-cli reload   /servlet-demo
+bin/owc-cli undeploy /servlet-demo
+bin/owc-cli shutdown              # admin 角色</code></pre></div>
+            <p style="margin-top:8px"><code>--url</code> 默认 <code>http://127.0.0.1:9080</code>；<code>--token</code> 可换成环境变量 <code>OWC_TOKEN</code>。</p>
+          </div>
+          <div class="hcard">
+            <h3>安全与边界（如实）</h3>
+            <ul>
+              <li><b>管理台本身不做登录</b>（与默认 ROOT 门户 / 演示应用同一类 Web 应用）：请仅在受信网络 / 本机使用，不要把 <code>/admin-console/</code> 暴露到公网。真正的写权限仍由管理面 Bearer token + 角色（VIEWER / OPERATOR / ADMIN）把关。</li>
+              <li>配置校验只覆盖类型、整数范围、枚举与列表格式；不校验语义冲突（如把 <code>connectors.0.port</code> 与 <code>management.port</code> 改成同一个端口）。改端口 / 绑定前请确认不会把自己锁在外面。</li>
+              <li><b>保存 <code>server.json</code> 不触发热加载</b>：除 WAF 即时项外全部要重启；<code>owc-cli user-add</code> 写 <code>conf/mgmt-users</code> 也需重启才被管理面载入。</li>
+              <li><b>108 字段全部已接入（2026-12-26 第五轮；2026-12-30 P2 追加 16 键）：</b><b>0 个未接入保留键</b>；<code>server.pidFile</code> 已由启动脚本（<code>bin/owc</code> / <code>owc.ps1</code>；<code>--config</code> 可指定配置）读取。<code>host.reloadable</code> 等不在 schema 内的键仍按文档说明；会话持久化请用已接入的 <code>session.persistence</code> / <code>session.storeDir</code>。</li>
+              <li><b>部署路径与目录部署：</b>支持 WAR 与 exploded 目录（<code>apps/&lt;name&gt;/</code> 或服务端任意路径）。<code>apps/</code> 内由自动部署管理（同一 context 目录优先于同名 WAR；目录删除后回退 WAR）；<code>apps/</code> 外为手工部署（<code>autoDeploy=true</code> 时同样监控源变更/源删除；重启后不恢复，需要持久时放到 <code>apps/</code>）。热更新开关见 <code>host.reloadable</code> / <code>jsp.development</code>（server.json，重启生效）。上传接口仍只接受 <code>.war</code>。</li>
+              <li><b>额外面板的守卫沿用同一套：</b><code>POST /api/config/raw</code> / <code>/api/config/rollback</code> / <code>/api/config/tls</code> / <code>/api/waf/exclusions</code> / <code>/api/waf/exclusions/rollback</code> / <code>/api/applications/upload</code> 需 admin token 且仅 <code>application/json</code>（上传仅 <code>multipart/form-data</code>；否则 401/403/415）；<code>GET /api/config/raw</code> 返回未脱敏原文，也必须 admin token；<code>/api/config</code>（字段 + 脱敏 raw）、<code>/api/config/tls</code>（口令脱敏）、<code>/api/config/backups</code>、<code>/api/waf/exclusions</code> 的读取仍按既有 loopback 规则（远程 HTTPS + token）。<b>非回环 HTTP 一律 403</b>。</li>
+              <li><b>管理台写操作审计（2026-12-26）：</b>管理台本地写接口（保存配置 / 原始 JSON / 回滚 / TLS / 排除项保存与回滚 / WAR 上传）成功、失败/被拒（400/401/403/413/415/500；上传业务失败 <code>ok=false</code>）均向 <code>logs/audit.jsonl</code> 追加一行，字段与管理面审计一致（<code>ts/actor/roles/remote/method/path/action/status/durationMs/detail</code>）；<code>actor</code> 固定 <code>"admin-console"</code>（<code>/api/v1/status</code> 只返回 roles，不返回用户名），<code>roles</code> 取本次 token 校验结果；<code>detail</code> 只含计数 / 键名 / 备份名，<b>不含配置值、口令、raw 正文或 token</b>。经 <code>/api/mgmt</code> 代理的应用 / WAF 操作由管理面自己审计（actor = token 用户名），不重复记。管理面 <code>GET /api/v1/audit</code>（admin）可读到两类记录。</li>
+              <li>本应用只依赖 JDK 自带 <code>HttpClient</code> 与 Jackson；不引第三方管理框架；不持久化任何 token。</li>
+            </ul>
+          </div>
+          <div class="hcard">
+            <h3>4 · 108 字段之外：TLS / 原始 JSON / 回滚 / WAF 排除项</h3>
+            <p>配置中心底部（<code>#cfgTls</code> / <code>#cfgRaw</code> / <code>#cfgBackups</code>）与 WAF 状态底部（<code>#wafExcl</code>）是<b>独立于 108 字段 schema 的额外面板</b>，不改变 12 组 108 字段的计数：</p>
+            <ul>
+              <li><b>TLS 证书</b>：<code>GET/POST /api/config/tls</code> 读写 <code>connectors[0].tls</code>；口令读 <code>***</code>、写 <code>***</code> 不改原值；校验文件 / 协议白名单 / 弱套件 / 默认口令 / keystore 与私钥可加载；重启生效。</li>
+              <li><b>原始 JSON</b>：<code>GET/POST /api/config/raw</code>（admin token）；GET 返回未脱敏原文；语法 / 结构错误 400 不写盘；变更的 <code>waf.enabled</code>/<code>waf.mode</code> 会尝试经管理面热应用，其余重启生效。</li>
+              <li><b>配置回滚</b>：<code>GET /api/config/backups</code>、<code>POST /api/config/rollback</code>（admin token）；<code>server.json.bak</code> = 上一版，另有最近 12 份时间戳快照；回滚前先备份当前文件（可再次回滚），重启生效。备份列表同时含 <code>exclusions</code>（WAF 排除项快照）；回滚可传 <code>includeExclusions:true</code> / <code>exclusionsFrom</code> 联动恢复排除项。</li>
+              <li><b>WAF 排除项</b>：<code>GET/POST /api/waf/exclusions</code>（写需 admin token）；沿用 <code>conf/waf/exclusions.json</code> 的 rules / allow 格式；每次保存留 <code>.bak</code> + 时间戳快照；保存后尝试 <code>waf reload</code> 即时重载；<code>POST /api/waf/exclusions/rollback</code> 可单独恢复排除项快照。</li>
+              <li><b>应用管理（2026-12-26）</b>：<code>GET /api/v1/applications/{ctx}</code> 详情（含 contextPath/state/sourcePath/message/deployTime/updatedAt）、<code>POST /api/v1/applications/{ctx}/start|stop</code>、<code>POST /api/applications/upload</code>（multipart 原样转发；admin token；≤64 MiB，受 <code>limits.maxRequestBodySize</code> 约束）。</li>
+              <li><b>管理面日志尾部（2026-12-26）</b>：07 日志区块新增 <code>GET /api/v1/logs?name=owc|access|audit|waf&amp;tail=…</code>（operator+；已脱敏）；与本地只读三文件区独立。</li>
+              <li><b>WAF block 模式注意：</b>管理台自身写请求（原始 JSON / TLS / 回滚）携带任意 JSON 时会被 CRS 误拦（实测 942550 / 921130 / 930110 / 942340 / 942370 → 403 HTML）。在「WAF 排除项 → allow」保留 <code>^/admin-console/api/</code>（管理台已有 loopback + admin token 守卫）并重载，或先切 detect。冒烟已用该 allow 规则验证完整读写链路。</li>
+            </ul>
+          </div>
+          <div class="hcard">
+            <h3>5 · 回滚与备份语义</h3>
+            <ul>
+              <li>每次写入（字段保存 / TLS / 原始 JSON / 回滚）先备份当前 <code>server.json</code>：<code>server.json.bak</code>（上一版）+ <code>server.json.bak-&lt;时间戳&gt;</code>（最近 12 份）。</li>
+              <li>回滚某份备份：当前文件先按同样规则备份（<code>server.json.bak</code> 变为回滚前状态），再原子替换为所选备份 → 可再次回滚回去。</li>
+              <li><code>exclusions.json</code> 每次保存前同样备份为 <code>exclusions.json.bak</code> + <code>exclusions.json.bak-&lt;时间戳&gt;</code>（最近 12 份）；「配置回滚」面板下方列出这些快照，可单独恢复（<code>POST /api/waf/exclusions/rollback</code>）。</li>
+              <li><b>回滚联动：</b>回滚 <code>server.json</code> 时勾选「同时恢复 WAF 排除项」（或 API 传 <code>includeExclusions:true</code> / <code>exclusionsFrom</code>）→ 优先用 <code>from</code> 的同刻 <code>exclusions.json.bak-&lt;stamp&gt;</code>，没有则回退 <code>exclusions.json.bak</code>，再没有则只回滚 server.json 并提示；恢复前同样备份当前 exclusions，恢复后尝试 <code>waf reload</code>。<b>不传 / 不勾选时只回滚 server.json（既有行为不变）</b>。</li>
+              <li>回滚只替换配置文件，不触发重启，也不会改 <code>conf/waf/state.json</code>；WAF 开关 / 模式仍以 state 覆盖为准。排除项被恢复后经 <code>waf reload</code> 即时生效（失败会提示手动重载）。</li>
+              <li>WAF block 模式下，回滚源的 <code>from</code> 若含 <code>../</code> 之类会被 CRS 当作路径穿越；本台自身只接受 <code>server.json.bak</code> / 时间戳名（非法名由 API 层 400 <code>invalid_backup</code> 拒绝，WAF 拦截会先返回 403 HTML）。</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <footer class="foot">
+        <div class="fb"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--accent)"/><path d="M8 11.5 16 7l8 4.5v9L16 25l-8-4.5z" fill="none" stroke="#fff" stroke-width="1.9"/><path d="M8 11.5 16 16l8-4.5M16 16v9" fill="none" stroke="#fff" stroke-width="1.4" opacity=".8"/></svg><span><b>OWC 管理台</b> · admin-console · 配置 / 即时操作 / 应用 / WAF / 日志</span></div>
+        <div><a href="/">OWC 门户</a> · 作者 / 维护者：OpenWeb Container Project · <a href="api/overview">/api/overview</a> · <a href="#overview">回到顶部 ↑</a></div>
+      </footer>
+    </main>
+
+    <div class="statusbar">
+      <span><span class="dot"></span>running</span>
+      <span id="sbServer">OWC</span>
+      <span>Java <b id="sbJava">–</b></span>
+      <span>config <b id="sbFile">conf/server.json</b></span>
+      <span>WAF <b id="sbWaf">–</b></span>
+      <span class="sp">admin-console · Author: OpenWeb Container Project · 仅受信网络使用</span>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+  var S = { overview: null, config: null, orig: {}, dirty: {}, labels: {}, token: "", connected: false, wafStatus: null, apps: null, appDetail: null, logType: "waf",
+            roles: [], rawLoaded: false, rawDirty: false, tls: null, tlsDirty: false, backups: null, excl: null, exclEdit: null, exclDirty: false };
+  var root = document.documentElement;
+
+  function $(id) { return document.getElementById(id); }
+  function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function toast(msg, isErr) {
+    var t = $("toast"); if (!t) return;
+    t.textContent = msg; t.className = "toast show" + (isErr ? " err" : "");
+    clearTimeout(toast._t); toast._t = setTimeout(function () { t.className = "toast"; }, 3200);
+  }
+  function fmtNum(n) { return (n == null ? 0 : n).toLocaleString("en-US"); }
+
+  // ---------------- theme ----------------
+  var btn = $("themeBtn"), ic = $("themeIc"), use = ic ? ic.querySelector("use") : null;
+  function applyTheme(th) {
+    root.setAttribute("data-theme", th);
+    if (use) use.setAttribute("href", th === "dark" ? "#i-sun" : "#i-moon");
+    if (btn) btn.setAttribute("aria-pressed", th === "dark" ? "true" : "false");
+  }
+  var saved = null;
+  try { saved = localStorage.getItem("owc-theme"); } catch (e) {}
+  try { var q = new URLSearchParams(location.search).get("theme"); if (q === "dark" || q === "light") saved = q; } catch (e) {}
+  if (!saved) saved = (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+  applyTheme(saved);
+  if (btn) btn.addEventListener("click", function () {
+    var n = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    applyTheme(n); try { localStorage.setItem("owc-theme", n); } catch (e) {}
+  });
+
+  // ---------------- api ----------------
+  function api(path, opts) {
+    opts = opts || {};
+    opts.headers = opts.headers || {};
+    if (S.token && !opts.headers["X-OWC-Token"]) opts.headers["X-OWC-Token"] = S.token;
+    return fetch(path, opts).then(function (r) { return r.json().catch(function () { return { ok: false, message: "响应不是 JSON（HTTP " + r.status + "）" + (r.status === 403 ? " — 若 WAF 处于 block 模式，管理台写请求可能被 CRS 规则误拦（403 HTML）：请在「WAF 排除项 → allow」放行 ^/admin-console/api/ 并重载，或先切 detect" : "") }; }).then(function (j) { j.httpStatus = r.status; return j; }); });
+  }
+  function postJson(path, body) {
+    return api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  }
+  function mgmt(method, mpath, body) {
+    if (!S.token) { toast("需要管理面 token：先在「即时操作 → 管理面连接」输入", true); return Promise.resolve(null); }
+    return postJson("api/mgmt", { method: method, path: mpath, body: body == null ? null : body }).then(function (j) {
+      if (j && j.error === "token_required") { S.connected = false; renderConn(); return null; }
+      if (j && j.status === 401) { S.connected = false; renderConn(); toast("token 无效或已失效（HTTP 401）", true); return null; }
+      return j;
+    });
+  }
+  function errText(d) {
+    if (d == null) return "";
+    if (typeof d === "string") return d;
+    if (d.error || d.message) return (d.error ? d.error : "") + (d.message ? (d.error ? "：" : "") + d.message : "");
+    try { return JSON.stringify(d); } catch (e) { return String(d); }
+  }
+  function mgmtErr(r) {
+    if (!r) return "未连接管理面或 token 无效";
+    if (r.data) return errText(r.data) || ("HTTP " + (r.status || "?"));
+    return r.message || r.error || ("HTTP " + (r.status || r.httpStatus || "?"));
+  }
+
+  // ---------------- overview ----------------
+  function tile(v, label) { return "<div><b>" + esc(v) + "</b><span>" + esc(label) + "</span></div>"; }
+  function renderOverview() {
+    var o = S.overview; if (!o) return;
+    var w = o.waf || {}, st = w.state || {};
+    var wEnabled = st.enabled !== undefined ? !!st.enabled : !!w.configEnabled;
+    var wMode = st.mode !== undefined ? st.mode : (w.configMode || "-");
+    var wafTxt = (wEnabled ? "启用" : "关闭") + " / " + wMode;
+    var logs = o.logs || {};
+    var html = "" +
+      '<div class="panel ov">' +
+        '<div class="ovtop"><div><p class="eyebrow"><span class="num">OWC</span> Admin Console · 管理台 · ' + esc(o.serverInfo || "") + '</p>' +
+        '<h1>配置、生效方式与即时操作，<em>一处看清</em>。</h1></div>' +
+        '<span class="pill"><span class="dot"></span>v' + esc(o.version || "") + '</span></div>' +
+        '<p class="lead">OWC 管理台直接读写 <code>conf/server.json</code>，为每一项配置标注「<b>即时</b> / <b>重启</b>」；WAF 开关、模式、规则重载与应用重载等即时操作经管理面 REST 执行。<b>先看清是否要重启，再改。</b></p>' +
+        '<div class="cta">' +
+          '<a class="btn pri" href="#config">打开配置中心 <span aria-hidden="true">↓</span></a>' +
+          '<a class="btn" href="#hot">即时操作</a>' +
+          '<a class="btn" href="#matrix">生效矩阵</a>' +
+          '<a class="btn ghost" href="/">OWC 门户 <span aria-hidden="true">→</span></a>' +
+        '</div>' +
+        '<div class="runmeta">' +
+          '<div><dt>服务器</dt><dd title="' + esc(o.serverInfo) + '">' + esc(o.serverInfo) + '</dd></div>' +
+          '<div><dt>Java</dt><dd>' + esc(o.java) + '</dd></div>' +
+          '<div><dt>contextPath</dt><dd><code>' + esc(o.contextPath) + '</code></dd></div>' +
+          '<div><dt>配置文件</dt><dd title="' + esc(o.configFile) + '"><code>' + esc(o.configFile) + '</code></dd></div>' +
+        '</div>' +
+        '<div class="stats">' +
+          tile(o.counts.total, "配置项（server.json）") +
+          tile(o.counts.hot, "即时（WAF 开关 / 模式）") +
+          tile(o.counts.restart, "需重启生效") +
+          tile(o.counts.unwired || 0, "未接入（保留键）") +
+          tile(wMode, "WAF 生效态 · " + (wEnabled ? "启用" : "关闭")) +
+          tile((o.apps || []).length, "apps/ 中应用（文件）") +
+        '</div>' +
+      '</div>' +
+      '<div class="grid g2" style="margin-top:12px">' +
+        '<div class="panel"><div class="panel-h"><span><b>配置文件</b> · server.json</span><span>config</span></div><div class="panel-b">' +
+          '<dl class="kvlist">' +
+            '<dt>路径</dt><dd><code>' + esc(o.configFile) + '</code></dd>' +
+            '<dt>最后修改</dt><dd>' + esc(o.configMtime) + ' · ' + fmtNum(o.configSize) + ' 字节</dd>' +
+            '<dt>备份</dt><dd>' + (o.configBackup ? '有 <code>conf/server.json.bak</code>' : '尚无（首次保存时生成）') + '</dd>' +
+            '<dt>可写</dt><dd>' + (o.configWritable ? '是' : '否（权限不足？）') + '</dd>' +
+            '<dt>管理面</dt><dd><code>' + esc((o.management || {}).bind) + ':' + esc((o.management || {}).port) + '</code>' + (o.management && o.management.enabled === false ? '（当前禁用）' : '') + '</dd>' +
+            '<dt>OWC_HOME</dt><dd><code>' + esc(o.baseDir) + '</code></dd>' +
+          '</dl>' +
+          '<p class="note"><b>保存更改不会自动生效：</b>本页写入 <code>server.json</code> 后，除 WAF 的 <code>enabled</code> / <code>mode</code> 外，所有键都需要重启（<code>bin/owc restart</code>）。即时操作见「即时操作」区块，完整清单见「生效矩阵」。</p>' +
+        '</div></div>' +
+        '<div class="panel"><div class="panel-h"><span><b>生效方式</b> · 三种</span><span>semantics</span></div><div class="panel-b">' +
+          '<ul class="legend">' +
+            '<li><span class="badge b-hot">即时</span><div><b>无需重启</b>：WAF 开关 / 模式（控制面写 <code>conf/waf/state.json</code>，state 覆盖 server.json）；应用部署 / 重载 / 卸载。</div></li>' +
+            '<li><span class="badge b-reload">重载</span><div><b>不重启进程，但必须显式重载</b>：WAF 规则 / 排除 / blocklist 文件改动 → <code>waf reload</code>（失败保留旧版）。</div></li>' +
+            '<li><span class="badge b-restart">重启</span><div><b>写入 server.json 后必须重启</b>：其余已接入的键 —— 端口 / 线程 / 超时、主机部署、会话持久化、管理面、JSP、WebSocket、WAF 阈值与扩展防护等。</div></li>' +
+            '<li><span class="badge b-unwired">未接入</span><div><b>当前 0 个</b>：2026-12-26 第五轮 <code>server.pidFile</code> 已由启动脚本读取（<code>bin/owc</code> / <code>owc.ps1</code>）→ 12 组 108 字段全部接入（即时 2 / 重启 106 / 未接入 0）。<code>host.reloadable</code> 等不在 schema 内的键仍按文档说明。</div></li>' +
+          '</ul>' +
+          '<p class="note">本页的「即时」仅指 WAF 的 <code>enabled</code> / <code>mode</code> 两个键：它们有独立控制面（管理面 <code>/api/v1/waf/*</code>）。修改其余键后不要期待「保存即生效」——那会与 OWC 的真实行为不符。</p>' +
+        '</div></div>' +
+      '</div>';
+    $("ovBody").innerHTML = html;
+    $("sideVer").textContent = "Admin Console";
+    $("sideVer").title = "OWC " + (o.version || "");
+    $("sideJava").textContent = o.java || "–";
+    $("sbServer").textContent = o.serverInfo || "OWC";
+    $("sbJava").textContent = o.java || "–";
+    $("sbWaf").textContent = wafTxt;
+    $("sbFile").textContent = "conf/server.json";
+    $("sbFile").title = o.configFile || "";
+    var mg = o.management || {};
+    $("sideMgmt").textContent = (mg.bind || "127.0.0.1") + ":" + (mg.port || 9080);
+    var h = $("hotState"); if (h) h.textContent = wafTxt;
+    renderHotNow();
+  }
+
+  // ---------------- config ----------------
+  function renderGroups() {
+    var c = S.config; if (!c) return;
+    $("cfgFileHint").textContent = c.configFile || "";
+    $("cfgFileHint").title = c.configFile || "";
+    var count = S.dirty ? Object.keys(S.dirty).length : 0;
+    if (c.exists === false) { $("cfgGroups").innerHTML = '<div class="panel"><div class="empty">未找到配置文件：' + esc(c.configFile) + '</div></div>'; return; }
+    if (c.writable === false) { $("cfgGroups").innerHTML = '<div class="panel"><div class="empty">配置文件不可写：' + esc(c.configFile) + '</div></div>'; return; }
+    var html = "";
+    c.groups.forEach(function (g, gi) {
+      var hot = g.fields.filter(function (f) { return f.effect === "hot"; }).length;
+      var unw = g.fields.filter(function (f) { return f.effect === "unwired"; }).length;
+      html += '<div class="panel cfg-group" data-group="' + esc(g.id) + '">' +
+        '<div class="panel-h"><span><b>' + esc(g.title) + '</b> · ' + esc(g.id) + '</span><span>' + g.fields.length + ' 项' + (hot ? ' · ' + hot + ' 即时' : '') + (unw ? ' · ' + unw + ' 未接入' : '') + '</span></div>' +
+        '<div class="panel-b cfg-body">' + (g.desc ? '<p class="cfg-desc">' + esc(g.desc) + '</p>' : '');
+      g.fields.forEach(function (f) {
+        html += frow(f, gi);
+      });
+      html += '</div></div>';
+    });
+    $("cfgGroups").innerHTML = html;
+    updateDirtyUI();
+  }
+  function frow(f, gi) {
+    var key = f.key, id = "f-" + key.replace(/[^a-zA-Z0-9]/g, "-");
+    var ctl = "";
+    var v = f.value;
+    if (f.effect === "unwired") {
+      ctl = '<span class="ro" title="未接入运行时的保留键（不可编辑）">' + esc(v == null ? "–" : (Array.isArray(v) ? v.join(", ") : String(v))) + '</span>';
+    } else if (f.type === "bool") {
+      ctl = '<div class="boolwrap"><small>' + (v ? "true" : "false") + '</small><label class="switch"><input type="checkbox" id="' + id + '" data-key="' + esc(key) + '" data-type="bool"' + (v ? " checked" : "") + '><span></span></label></div>';
+    } else if (f.type === "enum") {
+      ctl = '<select id="' + id + '" data-key="' + esc(key) + '" data-type="enum">' + (f.options || []).map(function (o) { return '<option value="' + esc(o) + '"' + (String(o) === String(v) ? " selected" : "") + '>' + esc(o) + '</option>'; }).join("") + '</select>';
+    } else if (f.type === "int") {
+      ctl = '<input type="number" id="' + id + '" data-key="' + esc(key) + '" data-type="int" value="' + esc(v) + '"' + (f.min != null ? ' min="' + esc(f.min) + '"' : "") + (f.max != null ? ' max="' + esc(f.max) + '"' : "") + ' step="1">';
+    } else if (f.type === "stringList") {
+      var txt = Array.isArray(v) ? v.join(", ") : (v == null ? "" : String(v));
+      ctl = '<input type="text" id="' + id + '" data-key="' + esc(key) + '" data-type="stringList" value="' + esc(txt) + '" placeholder="逗号分隔（可留空）">';
+    } else {
+      ctl = '<input type="text" id="' + id + '" data-key="' + esc(key) + '" data-type="string" value="' + esc(v == null ? "" : v) + '">';
+    }
+    return '<div class="frow' + (f.effect === "unwired" ? " unwired" : "") + '" data-row="' + esc(key) + '">' +
+      '<div class="fl"><label for="' + id + '">' + esc(f.label) + '</label><code>' + esc(key) + '</code>' + (f.hint ? '<p>' + esc(f.hint) + '</p>' : '') + '</div>' +
+      '<div class="fe">' + badge(f.effect) + '</div>' +
+      '<div class="fc">' + ctl + '</div></div>';
+  }
+  function badge(e) {
+    if (e === "hot") return '<span class="badge b-hot" title="可即时生效：通过 WAF 控制面（管理面 /api/v1/waf/*，写 state.json）">即时</span>';
+    if (e === "unwired") return '<span class="badge b-unwired" title="未接入运行时（保留键）：修改不会生效；本台只读展示，保存时拒绝">未接入</span>';
+    return '<span class="badge b-restart" title="写入 server.json 后需重启（bin/owc restart）生效">重启</span>';
+  }
+  function readControl(el) {
+    var t = el.getAttribute("data-type");
+    if (t === "bool") return el.checked;
+    if (t === "int") { if (el.value === "" || el.value == null) return null; return Number(el.value); }
+    if (t === "stringList") return el.value.split(",").map(function (s) { return s.trim(); }).filter(function (s) { return s.length > 0; });
+    return el.value;
+  }
+  function updateDirtyUI() {
+    var n = Object.keys(S.dirty).length;
+    $("cfgDirty").textContent = n;
+    $("cfgSave").disabled = n === 0;
+    $("cfgReset").disabled = n === 0;
+    var rows = document.querySelectorAll("#cfgGroups .frow");
+    for (var i = 0; i < rows.length; i++) {
+      var k = rows[i].getAttribute("data-row");
+      rows[i].classList.toggle("dirty", !!S.dirty[k]);
+    }
+  }
+  function onCfgEdit(ev) {
+    var el = ev.target; if (!el || !el.getAttribute || !el.getAttribute("data-key")) return;
+    var key = el.getAttribute("data-key");
+    var val = readControl(el);
+    var same = JSON.stringify(val) === S.orig[key];
+    if (same) { delete S.dirty[key]; } else { S.dirty[key] = val; }
+    if (el.getAttribute("data-type") === "bool") {
+      var sm = el.parentNode.querySelector("small");
+      if (sm) sm.textContent = el.checked ? "true" : "false";
+    }
+    updateDirtyUI();
+  }
+  function loadConfig() {
+    return api("api/config").then(function (c) {
+      if (!c || c.ok === false) { $("cfgGroups").innerHTML = '<div class="panel"><div class="empty">' + esc((c && c.message) || "读取配置失败") + '</div></div>'; return; }
+      S.config = c; S.orig = {}; S.dirty = {}; S.labels = {};
+      c.groups.forEach(function (g) { g.fields.forEach(function (f) { S.orig[f.key] = JSON.stringify(f.value); S.labels[f.key] = f.label; }); });
+      renderGroups();
+      renderMatrix();
+    });
+  }
+  function showCfgResult(res) {
+    var box = $("cfgResult"); box.hidden = false;
+    var ok = res && res.ok !== false;
+    var html = '<div class="panel ' + (ok ? "res-ok" : "res-bad") + '"><div class="panel-b">';
+    if (!ok) {
+      var msg = res && res.message ? res.message : "保存失败";
+      html += '<p class="resline"><b>未保存</b> · ' + esc(msg) + '</p>';
+      if (res && res.errors && res.errors.length) {
+        html += '<ul class="errlist">' + res.errors.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join("") + '</ul>';
+      }
+      html += '</div></div>'; box.innerHTML = html; box.scrollIntoView({ block: "nearest" }); return;
+    }
+    html += '<p class="resline"><b>已保存</b> ' + esc(res.saved) + ' 项 → <code>' + esc(res.configFile || (S.config && S.config.configFile) || "") + '</code>' + (res.writtenAt ? ' · ' + esc(res.writtenAt) : '') + '</p>';
+    html += '<p class="resline" style="font-size:12.5px">' + esc(res.message || "") + '</p>';
+    function keys(list) { return (list || []).map(function (k) { return '<span class="tag" title="' + esc(k) + '">' + esc(S.labels[k] || k) + '</span>'; }).join(" "); }
+    if (res.restartRequired && res.restartRequired.length) {
+      html += '<p class="resline" style="margin-top:8px"><span class="badge b-restart">重启</span> <b>以下 ' + res.restartRequired.length + ' 项写入后需重启生效：</b></p><div class="reslist">' + keys(res.restartRequired) + '</div>';
+      html += '<div class="codewrap" style="margin-top:8px"><div class="cw-h"><span>重启命令</span><button class="copy" type="button" data-copy>复制</button></div><pre><code>bin/owc restart</code></pre></div>';
+    }
+    if (res.hotApplied && res.hotApplied.length) {
+      html += '<p class="resline" style="margin-top:8px"><span class="badge b-hot">即时</span> <b>已即时应用（管理面 WAF 控制面）：</b></p><div class="reslist">' + keys(res.hotApplied) + '</div>';
+    }
+    if (res.hotPending && res.hotPending.length) {
+      html += '<p class="resline" style="margin-top:8px"><span class="badge b-hot">即时</span> <b>即时项待应用：</b></p><div class="reslist">' + res.hotPending.map(function (p) { return '<span class="tag" title="' + esc(p.reason || "") + '">' + esc(S.labels[p.key] || p.key) + '：' + esc(p.reason || "") + '</span>'; }).join(" ") + '</div>';
+      html += '<p class="note">到「<a href="#hot" style="color:var(--accent)">即时操作</a>」连接管理面后应用 WAF 开关/模式；或直接重启（server.json 已成为下次启动默认值）。</p>';
+    }
+    if (res.wafEffectiveHint) html += '<p class="note">' + esc(res.wafEffectiveHint) + '</p>';
+    html += '</div></div>';
+    box.innerHTML = html;
+    box.scrollIntoView({ block: "nearest" });
+  }
+  function saveCfg() {
+    var keys = Object.keys(S.dirty);
+    if (!keys.length) return;
+    var changes = {};
+    keys.forEach(function (k) { changes[k] = S.dirty[k]; });
+    $("cfgSave").disabled = true; $("cfgSave").textContent = "保存中…";
+    postJson("api/config", { changes: changes }).then(function (res) {
+      $("cfgSave").textContent = "保存更改";
+      showCfgResult(res);
+      // 重新读取（无论成功/失败都以盘上为准）
+      loadConfig().then(function () { loadOverview(); reloadRawIfClean(); });
+      if (res && res.ok) toast("配置已保存：" + res.saved + " 项（重启项 " + ((res.restartRequired || []).length) + "）");
+      else toast("保存失败：" + ((res && res.message) || "校验未通过"), true);
+    }).catch(function (e) { $("cfgSave").textContent = "保存更改"; toast("保存请求失败：" + e, true); });
+  }
+
+  // ---------------- connection / hot ----------------
+  function renderConn() {
+    var pill = $("connPill"), st = $("connState"), side = $("sideConn");
+    if (S.connected) {
+      pill.className = "pill ok"; pill.innerHTML = '<span class="dot"></span>已连接管理面';
+      if (st) { st.innerHTML = '<b>已连接</b> · token 有效' + (isAdmin() ? '（admin）' : '（非 admin：原始 JSON / 写入被拒）') + '（当前标签页）'; }
+      if (side) side.textContent = "已连接";
+    } else {
+      pill.className = "pill"; pill.innerHTML = '<span class="dot off"></span>未连接管理面';
+      if (st) { st.innerHTML = S.token ? '未连接（token 无效或管理面不可达）' : '未连接 · 输入 token 后点「连接」'; }
+      if (side) side.textContent = "未连接";
+    }
+    var ti = $("tokenInput"); if (ti && ti.value !== S.token && document.activeElement !== ti) ti.value = S.token;
+  }
+  function connect() {
+    var ti = $("tokenInput"); var t = (ti && ti.value || "").trim();
+    S.token = t;
+    if (!t) { S.connected = false; S.roles = []; renderConn(); return Promise.resolve(false); }
+    return postJson("api/mgmt", { method: "GET", path: "/api/v1/status", body: null }).then(function (r) {
+      if (r && r.ok) {
+        S.connected = true;
+        S.roles = ((r.data && r.data.roles) || []).map(function (x) { return String(x).toLowerCase(); });
+        try { sessionStorage.setItem("owc-admin-token", t); } catch (e) {}
+        renderConn(); toast("已连接管理面");
+        refreshLive(); return true;
+      }
+      S.connected = false; S.roles = [];
+      var m = (r && r.message) || ("HTTP " + ((r && r.status) || "?"));
+      if (r && r.status === 401) m = "token 无效（HTTP 401）";
+      else if (r && r.status === 403) m = "权限不足（需要 VIEWER 及以上）";
+      toast("连接失败：" + m, true);
+      renderConn(); return false;
+    });
+  }
+  function refreshLive() {
+    renderHotNow(); renderApps(); renderWaf(); renderRuntime();
+    loadTls(); loadBackups(); loadExcl(); loadRaw();
+    if (S.connected) loadMgmtLogs(); else resetMgmtLogs();
+  }
+  function renderHotNow() {
+    var o = S.overview; if (!o) return;
+    var w = o.waf || {}, st = w.state || {};
+    var enabled = st.enabled !== undefined ? !!st.enabled : !!w.configEnabled;
+    var mode = st.mode !== undefined ? st.mode : (w.configMode || "-");
+    var stateRaw = (w.stateRaw == null || w.stateRaw === "") ? null : String(w.stateRaw);
+    var chips = '<span class="badge ' + (enabled ? "b-hot" : "b-restart") + '">' + (enabled ? "enabled" : "disabled") + '</span> ' +
+      '<span class="badge b-hot">mode ' + esc(mode) + '</span> ' +
+      '<span class="tag">server.json 默认：' + (w.configEnabled ? "enabled" : "disabled") + " / " + esc(w.configMode || "-") + '</span>';
+    var html = '<div class="chips" style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">' + chips + '</div>' +
+      '<p class="note" style="margin-top:8px">state.json：<code>' + esc(w.stateFile || "") + '</code> ' + (w.stateExists ? "（存在，覆盖 server.json）" : "（不存在 → 使用 server.json 默认）") +
+      (stateRaw ? '<br><span style="font-family:var(--mono);font-size:10.8px;color:var(--ink-3)">' + esc(stateRaw.replace(/\s+/g, " ").slice(0, 300)) + '</span>' : "") + '</p>';
+    if (!S.connected) html += '<p class="note">未连接管理面 → 上方为本地文件推断。连接后可执行即时按钮并读取实时 <code>waf.status()</code>。</p>';
+    $("hotNow").innerHTML = html;
+  }
+  function wafOp(spec) {
+    if (!S.token) { toast("需要先连接管理面（输入 token）", true); return; }
+    var method = "POST", path = "", body = null, label = spec;
+    if (spec === "enable") { path = "/api/v1/waf/enable"; label = "启用 WAF"; }
+    else if (spec === "disable") { path = "/api/v1/waf/disable"; label = "关闭 WAF"; }
+    else if (spec === "reset") { path = "/api/v1/waf/reset"; label = "重置 WAF 状态"; }
+    else if (spec === "reload") { path = "/api/v1/waf/reload"; label = "重载 WAF 规则 / 排除"; }
+    else if (spec.indexOf("mode:") === 0) { var m = spec.slice(5); path = "/api/v1/waf/mode"; body = { mode: m }; label = "WAF 模式 → " + m; }
+    var box = $("hotResult"); box.hidden = false;
+    box.innerHTML = '<div class="panel-b"><p class="outmsg">执行中：<b>' + esc(label) + '</b>…</p></div>';
+    mgmt(method, path, body).then(function (r) {
+      if (!r) { box.innerHTML = '<div class="panel-b"><p class="outmsg">未执行：未连接管理面或 token 无效。</p></div>'; return; }
+      var ok = r.ok;
+      var dataTxt = JSON.stringify(r.data, null, 2);
+      if (dataTxt && dataTxt.length > 6000) dataTxt = dataTxt.slice(0, 6000) + "\n…";
+      box.innerHTML = '<div class="panel-b"><p class="outmsg"><b>' + esc(label) + '</b> → ' + (ok ? '<span style="color:var(--ok)">成功</span>' : '<span style="color:var(--bad)">失败</span>') + '（HTTP ' + esc(r.status) + '）</p>' +
+        ((!ok && r.data && (r.data.error || r.data.message)) ? '<p class="outmsg">' + esc((r.data.error || "") + " " + (r.data.message || r.data.error || "")) + '</p>' : '') +
+        '<pre>' + esc(dataTxt) + '</pre></div>';
+      if (ok) { toast(label + " → 成功"); loadOverview(); if (S.connected) { renderWaf(); renderApps(); loadLogs(S.logType); } }
+      else { toast(label + " 失败（HTTP " + r.status + "）", true); }
+    });
+  }
+
+  // ---------------- apps（2026-12-26：详情 / start-stop / multipart 上传） ----------------
+  function renderApps() {
+    var el = $("appsBody"); if (!el) return;
+    if (!S.connected) {
+      S.apps = null; S.appDetail = null;
+      var o = S.overview || {}, list = o.apps || [];
+      el.innerHTML = '<div class="empty">未连接管理面。' + (list.length ? 'apps/ 中的文件：' : 'apps/ 为空。') + '</div>' +
+        (list.length ? '<div class="panel-b" style="padding-top:0"><div class="reslist">' + list.map(function (f) { return '<span class="tag">' + esc(f) + '</span>'; }).join(" ") + '</div></div>' : "");
+      return;
+    }
+    el.innerHTML = '<div class="empty">读取应用列表…</div>';
+    mgmt("GET", "/api/v1/applications", null).then(function (r) {
+      if (!r) { el.innerHTML = '<div class="empty">未连接管理面。</div>'; return; }
+      if (!r.ok) { el.innerHTML = '<div class="empty">读取失败：' + esc(mgmtErr(r)) + '</div>'; return; }
+      S.apps = (r.data && r.data.applications) || [];
+      if (S.appDetail && !S.apps.some(function (a) { return a.contextPath === S.appDetail.cp; })) S.appDetail = null;
+      renderAppsTable();
+    });
+  }
+  function renderAppsTable() {
+    var el = $("appsBody"); if (!el) return;
+    var apps = S.apps || [];
+    if (!apps.length) { el.innerHTML = '<div class="empty">暂无已部署应用。</div>'; return; }
+    var h = '<div class="twrap"><table class="tbl"><thead><tr><th>contextPath</th><th>状态</th><th>来源</th><th>部署时间</th><th>操作</th></tr></thead><tbody>';
+    apps.forEach(function (a) {
+      var cp = a.contextPath, st = a.state || "-", isRoot = cp === "/";
+      var det = S.appDetail && S.appDetail.cp === cp ? S.appDetail : null;
+      h += '<tr data-approw="' + esc(cp) + '"><td><code>' + esc(cp) + '</code></td>' +
+        '<td><span class="state ' + esc(st) + '">' + esc(st) + '</span></td>' +
+        '<td><code>' + esc(a.sourcePath || "-") + '</code></td>' +
+        '<td>' + esc(fmtTime(a.deployTime)) + '</td>' +
+        '<td><div class="acts">' +
+          '<button class="btn sm" type="button" data-appdetail="' + esc(cp) + '"' + (isRoot ? ' disabled title="根应用（/）不支持单应用详情；请使用列表状态"' : '') + '>' + (det ? "收起详情" : "详情") + '</button>' +
+          (isRoot ? '' : (st === "RUNNING"
+            ? '<button class="btn sm" type="button" data-appop="stop" data-cp="' + esc(cp) + '">停止</button>'
+            : (st === "STOPPED" || st === "FAILED"
+              ? '<button class="btn sm" type="button" data-appop="start" data-cp="' + esc(cp) + '">启动</button>' : ''))) +
+          '<button class="btn sm" type="button" data-appop="reload" data-cp="' + esc(cp) + '">重载</button>' +
+          '<button class="btn sm danger" type="button" data-appop="undeploy" data-cp="' + esc(cp) + '">卸载</button>' +
+        '</div></td></tr>';
+      if (det) {
+        var d = det.data || {};
+        var inner;
+        if (det.loading) {
+          inner = '<div class="empty">读取中…</div>';
+        } else if (det.error) {
+          inner = '<p class="resline" style="color:var(--bad)"><b>详情读取失败：</b>' + esc(det.error) + '</p>';
+        } else {
+          inner = '<dl class="kv">' +
+            '<dt>contextPath</dt><dd><code>' + esc(d.contextPath) + '</code></dd>' +
+            '<dt>state</dt><dd><span class="state ' + esc(d.state) + '">' + esc(d.state) + '</span></dd>' +
+            '<dt>sourcePath</dt><dd><code>' + esc(d.sourcePath || "-") + '</code></dd>' +
+            '<dt>message</dt><dd>' + esc(d.message === "" || d.message == null ? "（空）" : d.message) + '</dd>' +
+            '<dt>deployTime</dt><dd>' + esc(d.deployTime == null ? "-" : fmtTime(d.deployTime) + "（" + d.deployTime + "）") + '</dd>' +
+            '<dt>updatedAt</dt><dd>' + esc(d.updatedAt == null ? "-" : fmtTime(d.updatedAt) + "（" + d.updatedAt + "）") + '</dd>' +
+          '</dl><details style="margin-top:6px"><summary style="cursor:pointer;font-size:11.5px;color:var(--accent)">原始 JSON</summary><div class="outbox"><pre>' + esc(JSON.stringify(d, null, 2)) + '</pre></div></details>';
+        }
+        h += '<tr class="appdetail"><td colspan="5">' +
+          '<div class="chips" style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-bottom:6px"><span class="badge b-reload">详情</span> <code>GET /api/v1/applications/' + esc(cp.replace(/^\//, "")) + '</code> <span class="tag">' + esc(cp) + '</span></div>' +
+          inner + '</td></tr>';
+      }
+    });
+    h += '</tbody></table></div>';
+    el.innerHTML = h;
+  }
+  function openAppDetail(cp) {
+    if (!S.connected) { toast("需要先连接管理面", true); return; }
+    if (cp === "/") { toast("根应用（/）不支持单应用详情；请使用列表状态或重启", true); return; }
+    if (S.appDetail && S.appDetail.cp === cp) { S.appDetail = null; renderAppsTable(); return; }
+    S.appDetail = { cp: cp, loading: true, data: null, error: null };
+    renderAppsTable();
+    mgmt("GET", "/api/v1/applications/" + encodeURIComponent(cp.replace(/^\//, "")), null).then(function (r) {
+      if (!S.appDetail || S.appDetail.cp !== cp) return;
+      if (!r) { S.appDetail = null; renderApps(); return; }
+      if (!r.ok) { S.appDetail = { cp: cp, loading: false, data: null, error: mgmtErr(r) }; renderAppsTable(); return; }
+      S.appDetail = { cp: cp, loading: false, data: r.data || {}, error: null };
+      renderAppsTable();
+    });
+  }
+  function appOp(op, cp) {
+    if (!S.connected) { toast("需要先连接管理面", true); return; }
+    if (cp === "/" && (op === "start" || op === "stop")) { toast("根应用（/）不支持单应用启停", true); return; }
+    if (op === "undeploy" && !window.confirm("确认卸载 " + cp + "？\n源 WAR 仍在 apps/ 时，自动部署可能再次部署它。")) return;
+    if (op === "stop" && !window.confirm("确认停止 " + cp + "？\n· 停止不卸载：应用暂停服务，可再点「启动」恢复\n· 不会删除 apps/ 里的 WAR")) return;
+    var box = $("appsResult"); box.hidden = false;
+    box.innerHTML = '<div class="panel-b"><p class="outmsg">执行中：' + esc(op) + ' <code>' + esc(cp) + '</code>…</p></div>';
+    var path, body;
+    if (op === "reload") { path = "/api/v1/applications/reload"; body = { contextPath: cp }; }
+    else if (op === "undeploy") { path = "/api/v1/applications/undeploy"; body = { contextPath: cp }; }
+    else { path = "/api/v1/applications/" + encodeURIComponent(cp.replace(/^\//, "")) + "/" + op; body = null; }
+    mgmt("POST", path, body).then(function (r) {
+      if (!r) { box.innerHTML = '<div class="panel-b"><p class="outmsg">未执行（未连接）。</p></div>'; return; }
+      box.innerHTML = '<div class="panel-b"><p class="outmsg"><b>' + esc(op) + ' ' + esc(cp) + '</b> → ' + (r.ok ? '<span style="color:var(--ok)">成功</span>' : '<span style="color:var(--bad)">失败</span>') + '（HTTP ' + esc(r.status) + '）</p>' +
+        (!r.ok ? '<p class="outmsg">' + esc(mgmtErr(r)) + '</p>' : '') +
+        '<pre>' + esc(JSON.stringify(r.data, null, 2)) + '</pre></div>';
+      if (r.ok) { toast(op + " " + cp + " → 成功"); S.appDetail = null; renderApps(); loadOverview(); } else toast(op + " 失败：" + mgmtErr(r), true);
+    });
+  }
+  function deployApp() {
+    if (!S.connected) { toast("需要先连接管理面", true); return; }
+    var p = ($("appPath").value || "").trim();
+    if (!p) { toast("请输入部署路径（管理面所在机器上的 WAR / 目录）", true); return; }
+    var box = $("appsResult"); box.hidden = false;
+    box.innerHTML = '<div class="panel-b"><p class="outmsg">部署中：<code>' + esc(p) + '</code>…</p></div>';
+    mgmt("POST", "/api/v1/applications", { path: p }).then(function (r) {
+      if (!r) { box.innerHTML = '<div class="panel-b"><p class="outmsg">未执行（未连接）。</p></div>'; return; }
+      box.innerHTML = '<div class="panel-b"><p class="outmsg"><b>部署</b> → ' + (r.ok ? '<span style="color:var(--ok)">成功</span>' : '<span style="color:var(--bad)">失败</span>') + '（HTTP ' + esc(r.status) + '）</p>' +
+        (!r.ok ? '<p class="outmsg">' + esc(mgmtErr(r)) + '</p>' : '') +
+        '<pre>' + esc(JSON.stringify(r.data, null, 2)) + '</pre></div>';
+      if (r.ok) { toast("部署 → 成功"); renderApps(); loadOverview(); } else toast("部署失败：" + mgmtErr(r), true);
+    });
+  }
+  function uploadApp() {
+    if (!S.connected) { toast("上传 WAR 需要先连接管理面（admin token）", true); return; }
+    var fi = $("appUploadFile"), f = fi && fi.files && fi.files[0];
+    if (!f) { toast("请先选择 .war 文件", true); return; }
+    if (!/\.war$/i.test(f.name)) { toast("仅支持 .war 文件", true); return; }
+    if (f.size > 64 * 1024 * 1024) { toast("文件超过 64 MiB 上限（本台转发上限）", true); return; }
+    var fd = new FormData(); fd.append("file", f, f.name);
+    var box = $("appsResult"); box.hidden = false;
+    box.innerHTML = '<div class="panel-b"><p class="outmsg">上传中：<code>' + esc(f.name) + '</code>（' + fmtNum(f.size) + ' B）→ 管理面 POST /api/v1/applications …</p></div>';
+    api("api/applications/upload", { method: "POST", body: fd }).then(function (r) {
+      var ok = r && r.ok === true && r.status === 201;
+      var data = (r && r.data) || {};
+      box.innerHTML = '<div class="panel-b"><p class="outmsg"><b>上传 WAR 并部署</b> → ' + (ok ? '<span style="color:var(--ok)">成功</span>' : '<span style="color:var(--bad)">失败</span>') +
+        '（HTTP ' + esc(r ? (r.status || r.httpStatus || "?") : "?") + '）</p>' +
+        (ok ? '' : '<p class="outmsg">' + esc(mgmtErr(r) || "未知错误") + '</p>') +
+        '<pre>' + esc(JSON.stringify(r, null, 2)) + '</pre></div>';
+      if (ok) {
+        toast("上传并部署成功：" + (data.uploaded || f.name) + " → " + (data.contextPath || "?"));
+        try { fi.value = ""; } catch (e) {}
+        $("appUploadState").textContent = "已上传部署：" + (data.uploaded || f.name);
+        S.appDetail = null;
+        renderApps(); loadOverview();
+      } else {
+        toast("上传失败：" + (mgmtErr(r) || "未知错误"), true);
+      }
+    }).catch(function (e) { toast("上传请求失败：" + e, true); });
+  }
+  function fmtTime(v) {
+    if (v == null || v === "") return "-";
+    var n = typeof v === "number" ? v : Date.parse(v);
+    if (isNaN(n)) return String(v);
+    try { return new Date(n).toLocaleString("zh-CN", { hour12: false }); } catch (e) { return String(v); }
+  }
+
+  // ---------------- WAF status ----------------
+  function flatKV(obj, prefix, out) {
+    out = out || {};
+    if (obj && typeof obj === "object" && !Array.isArray(obj)) {
+      Object.keys(obj).forEach(function (k) { flatKV(obj[k], prefix ? prefix + "." + k : k, out); });
+    } else {
+      out[prefix] = obj;
+    }
+    return out;
+  }
+  function renderWaf() {
+    var el = $("wafBody"); if (!el) return;
+    var src = $("wafSrc");
+    if (S.connected) {
+      el.innerHTML = '<div class="empty">读取 WAF 状态…</div>';
+      mgmt("GET", "/api/v1/waf/status", null).then(function (r) {
+        if (!r) { renderWafLocal(); return; }
+        if (!r.ok) { el.innerHTML = '<div class="empty">读取失败（HTTP ' + esc(r.status) + '）：' + esc(JSON.stringify(r.data)) + '</div>'; return; }
+        S.wafStatus = r.data;
+        src.textContent = "live · GET /api/v1/waf/status";
+        var d = r.data || {};
+        var rs = d.ruleset || {};
+        var ex = d.exclusions || {};
+        var stats = d.stats || {};
+        var html = '<div class="chips" style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-bottom:10px">' +
+          '<span class="badge ' + (d.enabled ? "b-hot" : "b-restart") + '">' + (d.enabled ? "enabled" : "disabled") + '</span>' +
+          '<span class="badge b-hot">mode ' + esc(d.mode || "-") + '</span>' +
+          '<span class="tag">active ' + esc(d.active) + '</span>' +
+          '<span class="tag">request ' + esc(d.requestActive) + '</span>' +
+          '<span class="tag">response ' + esc(d.responseActive) + '</span>' +
+          '<span class="tag">csp ' + esc(d.cspActive) + '</span>' +
+          '<span class="tag">PL ' + esc(d.paranoiaLevel) + ' · 阈值 ' + esc(d.anomalyThreshold) + '</span>' +
+          '<span class="tag">' + esc(d.engine || "") + '</span></div>';
+        html += '<dl class="kvlist">' +
+          '<dt>规则集</dt><dd><code>' + esc(rs.name || rs.ruleset || rs.id || "-") + '</code>' + (rs.version ? ' · v' + esc(rs.version) : '') + (rs.included != null ? ' · included ' + esc(rs.included) : '') + (rs.skipped != null ? ' · skipped ' + esc(rs.skipped) : '') + '</dd>' +
+          '<dt>排除项</dt><dd>rules ' + esc(ex.rules != null ? ex.rules : "-") + ' · allow ' + esc(ex.allow != null ? ex.allow : "-") +
+            (ex.builtinAllow && ex.builtinAllow.length ? ' · 内置默认 allow ' + esc(ex.builtinAllow.length) + ' 条（不计入 allow 计数）' : '') +
+            (ex.defaultExclusions === false ? ' · 内置默认排除已关闭（waf.defaultExclusions=false）' : '') +
+            (ex.warnings && ex.warnings.length ? ' · warnings ' + ex.warnings.length : '') + '</dd>' +
+          '<dt>state 覆盖</dt><dd><code>' + esc(JSON.stringify(d.stateOverride || {})) + '</code> → <code>' + esc(d.stateFile || "-") + '</code></dd>' +
+          '<dt>统计</dt><dd><code>' + esc(JSON.stringify(stats).slice(0, 400)) + '</code></dd>' +
+          '<dt>最近重载</dt><dd>' + esc(JSON.stringify(d.lastReload || null).slice(0, 300)) + '</dd>' +
+          '</dl>' +
+          '<details style="margin-top:10px"><summary style="cursor:pointer;font-size:12.5px;color:var(--accent)">完整状态 JSON</summary><div class="outbox"><pre>' + esc(JSON.stringify(d, null, 2)) + '</pre></div></details>';
+        el.innerHTML = html;
+      });
+    } else {
+      renderWafLocal();
+    }
+  }
+  function renderWafLocal() {
+    var el = $("wafBody"), o = S.overview || {}, w = o.waf || {}, st = w.state || {};
+    $("wafSrc").textContent = "local preview · server.json / state.json";
+    var enabled = st.enabled !== undefined ? !!st.enabled : !!w.configEnabled;
+    var html = '<p class="note" style="margin:0 0 10px">未连接管理面 → 依据 <code>server.json</code> 与 <code>conf/waf/state.json</code> 推断（非实时）。连接后可看规则集、排除项、统计与最近重载。</p>' +
+      '<div class="chips" style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">' +
+      '<span class="badge ' + (enabled ? "b-hot" : "b-restart") + '">' + (enabled ? "enabled" : "disabled") + '</span>' +
+      '<span class="badge b-hot">mode ' + esc(st.mode !== undefined ? st.mode : (w.configMode || "-")) + '</span>' +
+      '<span class="tag">PL ' + esc(w.paranoiaLevel) + ' · 阈值 ' + esc(w.anomalyThreshold) + '</span>' +
+      '<span class="tag">state ' + (w.stateExists ? "override" : "无（用 server.json 默认）") + '</span></div>' +
+      '<dl class="kvlist" style="margin-top:10px"><dt>规则目录</dt><dd><code>' + esc(w.rulesDir) + '</code></dd>' +
+      '<dt>state 文件</dt><dd><code>' + esc(w.stateFile) + '</code></dd>' +
+      (w.stateRaw ? '<dt>state.json</dt><dd><code>' + esc(String(w.stateRaw).replace(/\s+/g, " ").slice(0, 400)) + '</code></dd>' : '') +
+      '</dl>';
+    el.innerHTML = html;
+  }
+
+  // ---------------- matrix ----------------
+  function renderMatrix() {
+    var el = $("matrixRestart"); if (!el || !S.config) return;
+    var h = "";
+    S.config.groups.forEach(function (g) {
+      var fs = g.fields.filter(function (f) { return f.effect === "restart"; });
+      if (!fs.length) return;
+      h += '<div class="mgroup"><div class="mgt">' + esc(g.title) + '<span>' + esc(g.id) + '</span></div><div class="mgk">' + fs.map(function (f) { return '<code title="' + esc(f.key) + '">' + esc(f.label) + '</code>'; }).join("") + '</div></div>';
+    });
+    el.innerHTML = h;
+    var uel = $("matrixUnwired");
+    if (uel) {
+      var hu = "";
+      S.config.groups.forEach(function (g) {
+        var fs = g.fields.filter(function (f) { return f.effect === "unwired"; });
+        if (!fs.length) return;
+        hu += '<div class="mgroup"><div class="mgt">' + esc(g.title) + '<span>' + esc(g.id) + '</span></div><div class="mgk">' + fs.map(function (f) { return '<code title="' + esc(f.hint || "") + '">' + esc(f.key) + '</code>'; }).join("") + '</div></div>';
+      });
+      uel.innerHTML = hu;
+    }
+  }
+
+  // ---------------- logs ----------------
+  function loadLogs(type) {
+    S.logType = type;
+    var tabs = document.querySelectorAll("#logTabs button");
+    for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle("on", tabs[i].getAttribute("data-log") === type);
+    $("logOut").innerHTML = '<div class="empty">读取…</div>';
+    api("api/logs?type=" + encodeURIComponent(type) + "&limit=80").then(function (r) {
+      if (!r || r.ok === false) { $("logOut").innerHTML = '<div class="empty">读取失败</div>'; return; }
+      $("logMeta").textContent = r.file + " · 共 " + r.total + " 行 · 显示最近 " + r.count + " 行";
+      if (!r.lines || !r.lines.length) { $("logOut").innerHTML = '<div class="empty">暂无日志（文件不存在或为空）。</div>'; return; }
+      var h = "";
+      r.lines.forEach(function (line) { h += '<div class="logline">' + fmtLog(type, line) + '</div>'; });
+      $("logOut").innerHTML = h;
+    });
+  }
+  function fmtLog(type, raw) {
+    try {
+      var j = JSON.parse(raw);
+      if (type === "waf") {
+        var ts = String(j.ts || ""); if (ts.length >= 19) ts = ts.slice(11, 19);
+        return '<span class="lt">' + esc(ts) + '</span><span class="lb ' + esc(j.action || "") + '">' + esc(j.action || "-") + '</span><code>' + esc(j.ruleId == null ? "-" : j.ruleId) + '</code> ' + esc(j.method || "") + ' ' + esc(j.path || "") + ' <span class="lm">' + esc(j.msg || "") + '</span>' + (j.clientIp ? ' <span class="lm">← ' + esc(j.clientIp) + '</span>' : '');
+      }
+      if (type === "audit") {
+        var t = String(j.ts || ""); if (t.length >= 19) t = t.slice(11, 19);
+        return '<span class="lt">' + esc(t) + '</span>' + esc(j.actor || "-") + ' ' + esc(j.method || "") + ' ' + esc(j.path || "") + ' → ' + esc(j.status == null ? "-" : j.status) + ' <span class="lm">' + esc(j.action || "") + '</span>';
+      }
+    } catch (e) {}
+    return esc(raw);
+  }
+
+  // ---------- 管理面日志尾部（2026-12-26：GET /api/v1/logs；operator+；已脱敏） ----------
+  function resetMgmtLogs() {
+    var out = $("mLogOut"); if (!out) return;
+    out.innerHTML = '<div class="empty">连接管理面（operator 及以上 token）后读取…</div>';
+    $("mLogMeta").textContent = "–";
+    $("mLogState").textContent = "未连接（需要 operator 及以上 token）";
+  }
+  function loadMgmtLogs() {
+    var out = $("mLogOut"); if (!out) return;
+    if (!S.token) { resetMgmtLogs(); return; }
+    var name = $("mLogName").value || "owc", tail = $("mLogTail").value || "200";
+    out.innerHTML = '<div class="empty">读取管理面日志…</div>';
+    $("mLogState").textContent = "读取中…";
+    mgmt("GET", "/api/v1/logs?name=" + encodeURIComponent(name) + "&tail=" + encodeURIComponent(tail), null).then(function (r) {
+      if (!r) { out.innerHTML = '<div class="empty">未连接管理面或 token 无效。</div>'; $("mLogState").textContent = "未连接"; return; }
+      if (!r.ok) {
+        var msg = mgmtErr(r);
+        if (r.status === 403) msg = "权限不足（HTTP 403）：读取管理面日志需要 operator 及以上 token。" + (r.data && r.data.error ? "（" + r.data.error + "）" : "");
+        out.innerHTML = '<div class="empty">读取失败：' + esc(msg) + '</div>';
+        $("mLogMeta").textContent = "HTTP " + esc(r.status);
+        $("mLogState").textContent = "读取失败";
+        return;
+      }
+      var d = r.data || {};
+      $("mLogMeta").textContent = (d.name || name) + " · tail " + esc(d.tail || tail) + " · count " + esc(d.count == null ? 0 : d.count) + (d.exists === false ? " · 文件不存在" : "") + (d.size != null ? " · " + fmtNum(d.size) + " B" : "");
+      $("mLogState").textContent = "已读取" + (d.masked ? " · 已脱敏" : "");
+      var lines = d.lines || [];
+      if (!lines.length) {
+        out.innerHTML = '<div class="empty">' + (d.exists === false ? "该日志文件不存在或为空（access 日志需在配置中启用 accessLog）。" : "暂无日志行。") + '</div>';
+        return;
+      }
+      var h = "";
+      lines.forEach(function (line) { h += '<div class="logline">' + ((name === "waf" || name === "audit") ? fmtLog(name, line) : esc(line)) + '</div>'; });
+      out.innerHTML = h;
+    });
+  }
+
+  // ---------------- copy ----------------
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest ? ev.target.closest("[data-copy]") : null;
+    if (!b) return;
+    var w = b.closest(".codewrap"); var pre = w ? w.querySelector("pre") : null;
+    var text = pre ? pre.innerText.replace(/\n+$/, "") : "";
+    function done(ok) { var old = b.textContent; b.textContent = ok ? "已复制" : "复制失败"; setTimeout(function () { b.textContent = old; }, 1200); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+    else { try { var ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); var ok = document.execCommand("copy"); document.body.removeChild(ta); done(ok); } catch (e) { done(false); } }
+  });
+
+  // ---------------- runtime（2026-12-25：/api/v1/threads · /connections · /config） ----------------
+  function renderRuntime() {
+    var tb = $("rtThreadsBody"), cb = $("rtConnsBody"), cf = $("rtConfigBody");
+    if (!tb || !cb || !cf) return;
+    if (!S.connected) {
+      var note = '<div class="empty">未连接管理面 → 先在「<a href="#hot" style="color:var(--accent)">即时操作</a>」连接 token，再查看线程 / 连接 / 配置只读视图。</div>';
+      tb.innerHTML = note; cb.innerHTML = note; cf.innerHTML = note;
+      $("rtThreadsMeta").textContent = "—"; $("rtConnsMeta").textContent = "—"; $("rtConfigMeta").textContent = "—";
+      return;
+    }
+    tb.innerHTML = '<div class="empty">读取线程…</div>';
+    cb.innerHTML = '<div class="empty">读取连接…</div>';
+    cf.innerHTML = '<div class="empty">读取配置…</div>';
+
+    mgmt("GET", "/api/v1/threads", null).then(function (r) {
+      if (!r) { tb.innerHTML = '<div class="empty">未连接管理面。</div>'; return; }
+      if (!r.ok || !r.data) { tb.innerHTML = '<div class="empty">读取失败：' + esc(JSON.stringify(r.data || r.message || r.status)) + '</div>'; return; }
+      var d = r.data, wp = d.workerPool || {};
+      var h = '<div class="chips" style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">' +
+        '<span class="tag">total <b>' + esc(d.total) + '</b></span>' +
+        '<span class="tag">peak ' + esc(d.peak) + '</span>' +
+        '<span class="tag">daemon ' + esc(d.daemon) + '</span>' +
+        (wp.poolSize !== undefined ? '<span class="tag">worker ' + esc(wp.poolSize) + ' / ' + esc(wp.maximumPoolSize) + '</span><span class="tag">active ' + esc(wp.activeCount) + '</span><span class="tag">queue ' + esc(wp.queueSize) + '</span><span class="tag">completed ' + esc(wp.completedTaskCount) + '</span>' : '') +
+        '</div>';
+      var st = Object.keys(d.byState || {}).map(function (k) { return '<span class="tag">' + esc(k) + ' ' + esc(d.byState[k]) + '</span>'; }).join(" ");
+      h += '<div class="chips" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:5px">' + st + '</div>';
+      h += '<div class="twrap" style="margin-top:10px"><table class="tbl"><thead><tr><th>id</th><th>线程</th><th>状态</th><th>daemon</th><th>栈顶</th></tr></thead><tbody>';
+      (d.threads || []).forEach(function (t) {
+        var top = (t.stack && t.stack.length) ? t.stack[0] : "—";
+        h += '<tr><td>' + esc(t.id) + '</td><td><code>' + esc(t.name) + '</code></td><td><span class="state">' + esc(t.state) + '</span></td><td>' + (t.daemon ? "yes" : "no") + '</td><td style="font-family:var(--mono);font-size:10.5px;color:var(--ink-3);word-break:break-all">' + esc(top) + '</td></tr>';
+      });
+      h += '</tbody></table></div>';
+      tb.innerHTML = h;
+      $("rtThreadsMeta").textContent = (d.threads || []).length + " 个线程" + (wp.name ? " · " + wp.name : "");
+    });
+
+    mgmt("GET", "/api/v1/connections", null).then(function (r) {
+      if (!r) { cb.innerHTML = '<div class="empty">未连接管理面。</div>'; return; }
+      if (!r.ok || !r.data) { cb.innerHTML = '<div class="empty">读取失败：' + esc(JSON.stringify(r.data || r.message || r.status)) + '</div>'; return; }
+      var d = r.data, list = d.connections || [];
+      var h = '<div class="chips" style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">' +
+        '<span class="tag">active <b>' + esc(d.active) + '</b></span>' +
+        '<span class="tag">max ' + esc(d.maxConnections) + '</span>' +
+        '<span class="tag">snapshot ' + list.length + '</span></div>';
+      if (!list.length) {
+        h += '<div class="empty" style="margin-top:8px">当前没有活跃连接（业务端口无连接；管理面连接不计入 <code>/api/v1/connections</code>）。</div>';
+        cb.innerHTML = h; $("rtConnsMeta").textContent = "0 条"; return;
+      }
+      h += '<div class="twrap" style="margin-top:10px"><table class="tbl"><thead><tr><th>id</th><th>远端</th><th>状态</th><th>keep-alive</th><th>upgraded</th><th>请求数</th><th>空闲</th></tr></thead><tbody>';
+      list.forEach(function (c) {
+        h += '<tr><td>' + esc(c.id) + '</td><td><code>' + esc(c.remoteAddr) + ':' + esc(c.remotePort) + '</code></td><td>' + esc(c.state) + '</td><td>' + (c.keepAlive ? "yes" : "no") + '</td><td>' + (c.upgraded ? "yes" : "no") + '</td><td>' + esc(c.requestCount) + '</td><td>' + esc(c.idleMs) + ' ms</td></tr>';
+      });
+      h += '</tbody></table></div>';
+      cb.innerHTML = h;
+      $("rtConnsMeta").textContent = list.length + " 条（" + esc(d.active) + " 活跃）";
+    });
+
+    mgmt("GET", "/api/v1/config", null).then(function (r) {
+      if (!r) { cf.innerHTML = '<div class="empty">未连接管理面。</div>'; return; }
+      if (!r.ok || !r.data) { cf.innerHTML = '<div class="empty">读取失败：' + esc(JSON.stringify(r.data || r.message || r.status)) + '</div>'; return; }
+      var d = r.data, cfg = d.config || {}, keys = Object.keys(cfg);
+      cf.innerHTML = '<div class="chips" style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">' +
+        '<span class="tag">readOnly ' + (d.readOnly ? "yes" : "no") + '</span>' +
+        '<span class="tag">exists ' + (d.exists ? "yes" : "no") + '</span>' +
+        (d.size !== undefined ? '<span class="tag">' + esc(d.size) + ' B</span>' : '') +
+        (d.mtimeMs !== undefined ? '<span class="tag">mtime ' + esc(fmtTime(d.mtimeMs)) + '</span>' : '') +
+        '</div><p class="note" style="margin-top:8px"><code>' + esc(d.configFile || "-") + '</code><br>' + esc(d.note || "") + '</p>' +
+        (keys.length ? '<div class="chips" style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px">' + keys.map(function (k) { return '<span class="tag">' + esc(k) + '</span>'; }).join(" ") + '</div>' : "");
+      $("rtConfigMeta").textContent = keys.length + " 个顶层键";
+    });
+  }
+
+  // ---------------- 2026-12-25：108 字段之外额外面板（TLS / 原始 JSON / 回滚 / WAF 排除项） ----------------
+  function isAdmin() { return (S.roles || []).indexOf("admin") >= 0; }
+
+  // ---------- 原始 JSON（GET/POST /api/config/raw；未脱敏原文仅 admin） ----------
+  function resetRawSensitive() {
+    S.rawLoaded = false; S.rawDirty = false;
+    var ed = $("rawEditor");
+    if (ed) { ed.value = ""; ed.disabled = true; }
+    $("rawSave").disabled = true;
+    $("rawMeta").textContent = "–";
+    $("rawState").textContent = "未加载（需要 admin token）";
+    $("rawResult").hidden = true;
+  }
+  function loadRaw() {
+    if (!S.token || !S.connected) {
+      resetRawSensitive();
+      $("rawState").textContent = "未连接管理面：先在「即时操作 → 管理面连接」输入 admin token";
+      return Promise.resolve(null);
+    }
+    if (!isAdmin()) {
+      resetRawSensitive();
+      $("rawState").textContent = "需要 admin 角色 token（当前 token 非 admin）；原始 JSON 未加载";
+      return Promise.resolve(null);
+    }
+    $("rawState").textContent = "读取原始 JSON…";
+    return api("api/config/raw").then(function (r) {
+      if (!r || r.ok === false) {
+        resetRawSensitive();
+        $("rawState").textContent = "读取失败：" + ((r && r.message) || "未知错误");
+        return null;
+      }
+      if (!r.exists) {
+        resetRawSensitive();
+        $("rawState").textContent = "配置文件不存在：" + (r.configFile || "");
+        return null;
+      }
+      var ed = $("rawEditor");
+      ed.disabled = false; ed.value = r.raw || "";
+      S.rawLoaded = true; S.rawDirty = false;
+      $("rawSave").disabled = false;
+      $("rawMeta").textContent = fmtNum(r.size) + " B · " + fmtTime(r.mtimeMs) + " · 未脱敏（admin）";
+      $("rawState").textContent = "已加载（真实原文，含敏感值；仅本页内存）";
+      return r;
+    });
+  }
+  function onRawEdit() {
+    if (!S.rawLoaded) return;
+    S.rawDirty = true;
+    $("rawState").textContent = "已修改（未保存）；保存后需重启生效";
+    $("rawSave").disabled = false;
+  }
+  function reloadRawIfClean() {
+    if (!S.rawLoaded) return;
+    if (S.rawDirty) {
+      $("rawState").textContent = "配置已被其它面板 / 操作修改：原始 JSON 编辑内容已过期；请点「读取原始 JSON」重新加载（当前未保存内容已保留）";
+      return;
+    }
+    loadRaw();
+  }
+  function saveRaw() {
+    if (!S.token) { toast("保存原始 JSON 需要 admin token：先连接管理面", true); return; }
+    var text = $("rawEditor").value;
+    if (!text.trim()) { toast("原始 JSON 为空", true); return; }
+    $("rawSave").disabled = true; $("rawSave").textContent = "保存中…";
+    postJson("api/config/raw", { raw: text }).then(function (res) {
+      $("rawSave").textContent = "保存原始 JSON";
+      renderRawResult(res);
+      if (res && res.ok && res.rawSaved) {
+        toast("原始 JSON 已保存：" + res.saved + " 项变化（重启项 " + (res.restartKeys || []).length + "）");
+        loadRaw().then(function () { loadConfig(); loadOverview(); loadBackups(); });
+      } else if (res && res.ok) {
+        toast((res.message || "没有实际变化"));
+        loadRaw();
+      } else {
+        toast("保存失败：" + ((res && res.message) || "未知错误"), true);
+        if (S.rawLoaded) $("rawSave").disabled = false;
+      }
+    }).catch(function (e) {
+      $("rawSave").textContent = "保存原始 JSON";
+      $("rawSave").disabled = false;
+      toast("保存请求失败：" + e, true);
+    });
+  }
+  function renderRawResult(res) {
+    var box = $("rawResult"); box.hidden = false;
+    var ok = res && res.ok !== false;
+    var html = '<div class="panel ' + (ok ? "res-ok" : "res-bad") + ' res-tight"><div class="panel-b">';
+    if (!ok) {
+      html += '<p class="resline"><b>未写入</b> · ' + esc((res && res.message) || "保存失败") + '</p>';
+      if (res && res.errors && res.errors.length) html += '<ul class="errlist">' + res.errors.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join("") + '</ul>';
+      if (res && res.line != null) html += '<p class="note">位置：第 ' + esc(res.line) + ' 行，第 ' + esc(res.column) + ' 列（编辑内容已保留，可修正后重试）</p>';
+      html += '</div></div>'; box.innerHTML = html; return;
+    }
+    if (!res.rawSaved) {
+      html += '<p class="resline"><b>未写入</b> · ' + esc(res.message || "没有实际变化") + '</p></div></div>';
+      box.innerHTML = html; return;
+    }
+    html += '<p class="resline"><b>原始 JSON 已保存</b> · ' + esc(res.saved) + ' 项变化 → <code>' + esc(res.configFile || "") + '</code>' + (res.writtenAt ? ' · ' + esc(res.writtenAt) : '') + '</p>';
+    html += '<p class="resline" style="font-size:12.5px">' + esc(res.message || "") + '</p>';
+    if (res.restartKeys && res.restartKeys.length) {
+      html += '<p class="resline" style="margin-top:8px"><span class="badge b-restart">重启</span> <b>以下 ' + res.restartKeys.length + ' 个键需重启生效：</b></p><div class="reslist">' + res.restartKeys.map(function (k) { return '<span class="tag" title="' + esc(k) + '">' + esc(k) + '</span>'; }).join(" ") + '</div>';
+      html += '<div class="codewrap" style="margin-top:8px"><div class="cw-h"><span>重启命令</span><button class="copy" type="button" data-copy>复制</button></div><pre><code>bin/owc restart</code></pre></div>';
+    }
+    if (res.hotApplied && res.hotApplied.length) {
+      html += '<p class="resline" style="margin-top:8px"><span class="badge b-hot">即时</span> <b>已热应用：</b>' + res.hotApplied.map(function (k) { return '<span class="tag">' + esc(k) + '</span>'; }).join(" ") + '</p>';
+    }
+    if (res.hotPending && res.hotPending.length) {
+      html += '<p class="resline" style="margin-top:8px"><span class="badge b-hot">即时</span> <b>待应用：</b>' + res.hotPending.map(function (p) { return '<span class="tag">' + esc(p.key) + '：' + esc(p.reason || "") + '</span>'; }).join(" ") + '</p>';
+    }
+    html += '</div></div>';
+    box.innerHTML = html;
+  }
+
+  // ---------- TLS 证书（GET/POST /api/config/tls；口令脱敏/*** 保持） ----------
+  function loadTls() {
+    return api("api/config/tls").then(function (r) {
+      if (!r || r.ok === false) {
+        $("tlsState").textContent = "读取失败：" + ((r && r.message) || "未知错误");
+        return;
+      }
+      renderTls(r);
+    }).catch(function (e) { $("tlsState").textContent = "读取失败：" + e; });
+  }
+  function renderTls(r) {
+    S.tls = r;
+    var v = r.values || {};
+    $("tlsKeyStore").value = v.keyStore || "";
+    $("tlsKeyStoreType").value = v.keyStoreType || "PKCS12";
+    $("tlsKeyStorePassword").value = v.keyStorePassword || "";
+    $("tlsKeyPassword").value = v.keyPassword || "";
+    $("tlsKeyStorePassword").placeholder = (r.passwordSet && r.passwordSet.keyStorePassword) ? "已设置：***（保持不改）" : "未设置";
+    $("tlsKeyPassword").placeholder = (r.passwordSet && r.passwordSet.keyPassword) ? "已设置：***（保持不改）" : "未设置（回退 keyStorePassword）";
+    $("tlsProtocols").value = (v.protocols || []).join(", ");
+    $("tlsCipherSuites").value = (v.cipherSuites || []).join(", ");
+    $("tlsHsts").checked = !!v.hsts;
+    $("tlsMeta").innerHTML = (r.enabled ? '<span class="badge b-restart">已配置 TLS（重启生效）</span>' : '<span class="badge b-unwired">TLS 未启用</span>') +
+      ' <span class="tag">keyStore ' + (r.keyStoreExists ? "exists" : (r.enabled ? "missing" : "—")) + '</span>';
+    var w = r.warnings || [];
+    $("tlsWarn").innerHTML = w.length ? '<div class="callout" style="margin:8px 0 4px"><b>校验提示（不阻止保存，但重启时可能失败）：</b><ul class="errlist" style="color:var(--warn)">' + w.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join("") + '</ul></div>' : "";
+    $("tlsState").textContent = r.enabled ? ("已启用（" + (r.keyStoreResolved || "") + "）；写盘后需重启") : "未启用 TLS（keyStore 为空）；写盘后需重启";
+    $("tlsSave").disabled = false;
+  }
+  function readTlsForm() {
+    function list(id) { return ($(id).value || "").split(",").map(function (s) { return s.trim(); }).filter(function (s) { return s.length > 0; }); }
+    return {
+      keyStore: ($("tlsKeyStore").value || "").trim(),
+      keyStoreType: ($("tlsKeyStoreType").value || "").trim(),
+      keyStorePassword: $("tlsKeyStorePassword").value,
+      keyPassword: $("tlsKeyPassword").value,
+      hsts: !!$("tlsHsts").checked,
+      protocols: list("tlsProtocols"),
+      cipherSuites: list("tlsCipherSuites")
+    };
+  }
+  function saveTls() {
+    if (!S.token) { toast("保存 TLS 配置需要 admin token：先连接管理面", true); return; }
+    if (!S.tls) { toast("尚未读取 TLS 配置，请先点「重新读取」", true); return; }
+    $("tlsSave").disabled = true; $("tlsSave").textContent = "保存中…";
+    postJson("api/config/tls", readTlsForm()).then(function (res) {
+      $("tlsSave").textContent = "保存 TLS 配置（重启生效）";
+      renderTlsResult(res);
+      if (res && res.ok && res.saved) {
+        toast("TLS 配置已保存（" + res.saved + " 项变化，重启生效）");
+        loadTls(); loadConfig(); loadOverview(); loadBackups(); reloadRawIfClean();
+      } else if (res && res.ok) {
+        toast(res.message || "没有实际变化");
+        loadTls();
+      } else {
+        toast("TLS 配置校验失败：" + ((res && res.message) || "未知错误"), true);
+        $("tlsSave").disabled = false;
+      }
+    }).catch(function (e) {
+      $("tlsSave").textContent = "保存 TLS 配置（重启生效）";
+      $("tlsSave").disabled = false;
+      toast("保存请求失败：" + e, true);
+    });
+  }
+  function renderTlsResult(res) {
+    var box = $("tlsResult"); box.hidden = false;
+    var ok = res && res.ok !== false;
+    var html = '<div class="panel ' + (ok ? "res-ok" : "res-bad") + ' res-tight"><div class="panel-b">';
+    if (!ok) {
+      html += '<p class="resline"><b>未写入</b> · ' + esc((res && res.message) || "保存失败") + '</p>';
+      if (res && res.errors && res.errors.length) html += '<ul class="errlist">' + res.errors.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join("") + '</ul>';
+      html += '</div></div>'; box.innerHTML = html; return;
+    }
+    if (!res.saved) {
+      html += '<p class="resline"><b>未写入</b> · ' + esc(res.message || "没有实际变化") + '</p></div></div>';
+      box.innerHTML = html; return;
+    }
+    html += '<p class="resline"><b>TLS 配置已保存</b> · ' + esc(res.saved) + ' 项变化 → <code>' + esc(res.configFile || "") + '</code></p>';
+    html += '<p class="resline" style="font-size:12.5px">' + esc(res.message || "") + '</p>';
+    html += '<div class="reslist">' + (res.changed || []).map(function (k) { return '<span class="tag">' + esc(k) + '</span>'; }).join(" ") + '</div>';
+    if (res.warnings && res.warnings.length) html += '<ul class="errlist" style="color:var(--warn)">' + res.warnings.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join("") + '</ul>';
+    html += '<div class="codewrap" style="margin-top:8px"><div class="cw-h"><span>重启命令</span><button class="copy" type="button" data-copy>复制</button></div><pre><code>bin/owc restart</code></pre></div>';
+    html += '</div></div>'; box.innerHTML = html;
+  }
+
+  // ---------- 配置回滚（GET /api/config/backups；POST /api/config/rollback） ----------
+  function loadBackups() {
+    return api("api/config/backups").then(function (r) {
+      if (!r || r.ok === false) { $("bakState").textContent = "读取失败：" + ((r && r.message) || "未知错误"); return; }
+      S.backups = r;
+      renderBackups(r);
+    }).catch(function (e) { $("bakState").textContent = "读取失败：" + e; });
+  }
+  function renderBackups(r) {
+    var el = $("bakBody"), list = r.backups || [], cur = r.current || {};
+    $("bakMeta").textContent = list.length + " 份备份" + (cur.exists ? " · 当前 " + fmtNum(cur.size) + " B · " + fmtTime(cur.mtimeMs) : " · 当前配置不存在");
+    $("bakState").textContent = "备份目录：" + (r.dir || "");
+    if (!list.length) {
+      el.innerHTML = '<div class="empty">尚无可回滚的备份（保存一次配置后生成 server.json.bak）。</div>';
+    } else {
+      var h = '<div class="twrap"><table class="tbl"><thead><tr><th>备份文件</th><th>类型</th><th>修改时间</th><th>大小</th><th>操作</th></tr></thead><tbody>';
+      list.forEach(function (b) {
+        h += '<tr><td><code>' + esc(b.name) + '</code></td>' +
+          '<td><span class="tag">' + esc(b.label || b.kind || "") + '</span></td>' +
+          '<td>' + esc(b.mtime || fmtTime(b.mtimeMs)) + '</td>' +
+          '<td>' + fmtNum(b.size) + ' B</td>' +
+          '<td><button class="btn sm" type="button" data-rollback="' + esc(b.name) + '">回滚到此版本</button></td></tr>';
+      });
+      h += '</tbody></table></div>';
+      el.innerHTML = h;
+    }
+    // ---- 2026-12-26：WAF 排除项快照（exclusions.json）----
+    var ex = r.exclusions || {}, exList = ex.backups || [];
+    var exEl = $("bakExclBody"), exMeta = $("bakExclMeta");
+    if (exMeta) exMeta.textContent = exList.length + " 份快照" + (ex.exists ? " · 当前 " + fmtNum((ex.current || {}).size) + " B" : " · 当前排除项文件不存在");
+    if (!exEl) return;
+    if (!exList.length) {
+      exEl.innerHTML = '<div class="empty">尚无 WAF 排除项快照（保存一次排除项后生成 exclusions.json.bak + 时间戳快照；只读：' + esc(ex.path || "") + '）。</div>';
+      return;
+    }
+    var eh = '<div class="twrap"><table class="tbl"><thead><tr><th>排除项备份</th><th>类型</th><th>修改时间</th><th>大小</th><th>操作</th></tr></thead><tbody>';
+    exList.forEach(function (b) {
+      eh += '<tr><td><code>' + esc(b.name) + '</code></td>' +
+        '<td><span class="tag">' + esc(b.label || b.kind || "") + '</span></td>' +
+        '<td>' + esc(b.mtime || fmtTime(b.mtimeMs)) + '</td>' +
+        '<td>' + fmtNum(b.size) + ' B</td>' +
+        '<td><button class="btn sm" type="button" data-exrollback="' + esc(b.name) + '">恢复此排除项快照</button></td></tr>';
+    });
+    eh += '</tbody></table></div>';
+    exEl.innerHTML = eh;
+  }
+  function rollbackTo(name) {
+    if (!isAdmin()) { toast("回滚配置需要 admin token：先在「即时操作 → 管理面连接」输入 admin 角色 token", true); return; }
+    var inc = $("rbIncludeExcl") ? $("rbIncludeExcl").checked : false;
+    if (!window.confirm("确认回滚 conf/server.json 到备份 " + name + "？\n\n· 当前 server.json 会先备份为 server.json.bak + 时间戳快照\n· 回滚只替换配置文件，需重启生效（bin/owc restart）\n· " +
+      (inc ? "同时恢复对应的 WAF 排除项快照（同刻 exclusions.json.bak-<stamp>，否则回退 exclusions.json.bak；恢复前也会备份当前 exclusions）" : "不恢复 WAF 排除项（只替换 server.json）") +
+      "\n· 不会修改 conf/waf/state.json")) return;
+    var box = $("bakResult"); box.hidden = false;
+    box.innerHTML = '<div class="panel res-tight"><div class="panel-b"><p class="resline">回滚中：<code>' + esc(name) + '</code>…</p></div></div>';
+    var payload = inc ? { from: name, includeExclusions: true } : { from: name };
+    postJson("api/config/rollback", payload).then(function (res) {
+      renderRollbackResult(res);
+      if (res && res.ok) {
+        toast("已从 " + res.restoredFrom + " 回滚（重启生效）" + (res.exclusionsRestored ? "；WAF 排除项已恢复" : ""));
+        loadBackups(); loadConfig(); loadOverview(); loadTls(); loadExcl();
+        if (S.connected && isAdmin()) loadRaw();
+        if (S.connected) renderWaf();
+      } else {
+        toast("回滚失败：" + ((res && res.message) || "未知错误"), true);
+      }
+    }).catch(function (e) { toast("回滚请求失败：" + e, true); });
+  }
+  function renderRollbackResult(res) {
+    var box = $("bakResult"); box.hidden = false;
+    var ok = res && res.ok !== false;
+    var html = '<div class="panel ' + (ok ? "res-ok" : "res-bad") + ' res-tight"><div class="panel-b">';
+    if (!ok) {
+      html += '<p class="resline"><b>未回滚</b> · ' + esc((res && res.message) || "回滚失败") + '</p></div></div>';
+      box.innerHTML = html; return;
+    }
+    html += '<p class="resline"><b>已回滚</b> · restoredFrom <code>' + esc(res.restoredFrom || "") + '</code> · ' + (res.restartRequired ? '<span class="badge b-restart">需重启</span>' : "无需重启") + '</p>';
+    html += '<p class="resline" style="font-size:12.5px">' + esc(res.message || "") + '</p>';
+    if (res.previousStateBackup) html += '<p class="note">回滚前状态快照：<code>' + esc(res.previousStateBackup) + '</code>（同时 <code>server.json.bak</code> 也保存了回滚前状态，可再次回滚恢复）</p>';
+    if (res.changed && res.changed.length) html += '<div class="reslist" style="margin-top:6px">' + res.changed.slice(0, 60).map(function (k) { return '<span class="tag" title="' + esc(k) + '">' + esc(k) + '</span>'; }).join(" ") + (res.changed.length > 60 ? ' <span class="tag">… +' + (res.changed.length - 60) + '</span>' : '') + '</div>';
+    if (res.exclusionsRestored) {
+      html += '<p class="resline" style="margin-top:6px"><span class="badge b-reload">排除项</span> <b>已同时恢复 WAF 排除项</b>：<code>' + esc(res.exclusionsFrom || "") + '</code>（' + (res.exclusionsChanged ? "内容有变化" : "内容与当前一致") + '）· ' +
+        (res.exclusionsReloaded ? '已调用 <code>waf reload</code> 即时重载' : '待重载：' + esc(res.exclusionsReloadError || '请手动重载')) + '</p>';
+      if (res.exclusionsBackup) html += '<p class="note">排除项恢复前快照：<code>' + esc(res.exclusionsBackup) + '</code>（<code>exclusions.json.bak</code> 也保存了恢复前状态）</p>';
+    } else if (res.exclusionsRestoreSkipped) {
+      html += '<p class="resline" style="margin-top:6px"><span class="badge b-restart">排除项</span> 未找到可联动的 exclusions 快照（<code>' + esc(res.exclusionsRestoreSkipped) + '</code>）；WAF 排除项保持不变，可稍后单独恢复排除项快照。</p>';
+    }
+    if (res.wafHint) html += '<p class="note">' + esc(res.wafHint) + '</p>';
+    if (res.restartRequired) html += '<div class="codewrap" style="margin-top:8px"><div class="cw-h"><span>重启命令</span><button class="copy" type="button" data-copy>复制</button></div><pre><code>bin/owc restart</code></pre></div>';
+    html += '</div></div>'; box.innerHTML = html;
+  }
+
+  // ---------- 2026-12-26：WAF 排除项快照单独恢复（POST /api/waf/exclusions/rollback） ----------
+  function rollbackExclusions(name) {
+    if (!isAdmin()) { toast("恢复排除项快照需要 admin token：先在「即时操作 → 管理面连接」输入 admin 角色 token", true); return; }
+    if (!window.confirm("确认恢复 WAF 排除项快照 " + name + "？\n\n· 当前 exclusions.json 会先备份为 exclusions.json.bak + 时间戳快照\n· 恢复后会尝试 waf reload 即时重载（失败会提示手动重载）\n· 不影响 server.json / state.json")) return;
+    var box = $("bakResult"); box.hidden = false;
+    box.innerHTML = '<div class="panel res-tight"><div class="panel-b"><p class="resline">恢复排除项快照中：<code>' + esc(name) + '</code>…</p></div></div>';
+    postJson("api/waf/exclusions/rollback", { from: name }).then(function (res) {
+      renderExclRollbackResult(res, name);
+      if (res && res.ok) {
+        toast("已恢复 WAF 排除项快照 " + name + (res.reloaded ? "（已重载）" : "（需手动重载）"));
+        loadExcl(); loadBackups(); if (S.connected) renderWaf();
+      } else {
+        toast("恢复排除项快照失败：" + ((res && res.message) || "未知错误"), true);
+      }
+    }).catch(function (e) { toast("恢复排除项快照请求失败：" + e, true); });
+  }
+  function renderExclRollbackResult(res, name) {
+    var box = $("bakResult"); box.hidden = false;
+    var ok = res && res.ok !== false;
+    var html = '<div class="panel ' + (ok ? "res-ok" : "res-bad") + ' res-tight"><div class="panel-b">';
+    if (!ok) {
+      html += '<p class="resline"><b>未恢复</b> · ' + esc((res && res.message) || "恢复失败") + '</p></div></div>';
+      box.innerHTML = html; return;
+    }
+    html += '<p class="resline"><b>已恢复 WAF 排除项快照</b> · restoredFrom <code>' + esc(res.restoredFrom || name) + '</code> · rules ' + esc(res.rules) + ' / allow ' + esc(res.allow) + ' · ' + (res.changed ? '内容有变化' : '内容与当前一致') + '</p>';
+    html += '<p class="resline" style="font-size:12.5px">' + esc(res.message || "") + '</p>';
+    if (res.previousStateBackup) html += '<p class="note">恢复前快照：<code>' + esc(res.previousStateBackup) + '</code>（同时 <code>exclusions.json.bak</code> 保存了恢复前状态，可再次恢复）</p>';
+    if (res.reloaded) {
+      html += '<p class="resline"><span class="badge b-reload">重载</span> <b>已即时重载</b>（included ' + esc(res.included != null ? res.included : "-") + ' · skipped ' + esc(res.skipped != null ? res.skipped : "-") + '）</p>';
+    } else {
+      html += '<p class="resline"><span class="badge b-restart">待重载</span> <b>即时重载未成功：</b>' + esc(res.reloadError || "未知原因") + ' → 到「<a href="#hot" style="color:var(--accent)">即时操作</a>」点「重载规则」，或 <code>owc-cli waf reload</code>。</p>';
+    }
+    html += '</div></div>'; box.innerHTML = html;
+  }
+
+  // ---------- WAF 排除项（GET/POST /api/waf/exclusions；保存后尝试 waf reload） ----------
+  function loadExcl() {
+    return api("api/waf/exclusions").then(function (r) {
+      if (!r || r.ok === false) {
+        $("exclBody").innerHTML = '<div class="empty">读取失败：' + esc((r && r.message) || "未知错误") + '</div>';
+        $("exclState").textContent = "读取失败";
+        return;
+      }
+      S.excl = r;
+      S.exclEdit = { version: r.version || 1, rules: JSON.parse(JSON.stringify(r.rules || [])), allow: JSON.parse(JSON.stringify(r.allow || [])) };
+      S.exclDirty = false;
+      renderExcl();
+    }).catch(function (e) {
+      $("exclBody").innerHTML = '<div class="empty">读取失败：' + esc(String(e)) + '</div>';
+    });
+  }
+  function exclRows(kind, e) {
+    var list = e[kind] || [];
+    if (!list.length) return '<div class="empty" style="padding:8px 0">暂无 ' + esc(kind) + ' 条目。</div>';
+    var h = '<div class="twrap"><table class="tbl"><thead><tr><th>#</th>';
+    if (kind === "rules") h += '<th>ruleIds</th><th>path</th><th>arg</th><th>method</th><th>expires</th><th>reason</th>';
+    else h += '<th>path</th><th>ip / CIDR</th><th>expires</th><th>reason</th>';
+    h += '<th>操作</th></tr></thead><tbody>';
+    list.forEach(function (x, i) {
+      x = x || {};
+      h += '<tr><td>' + (i + 1) + '</td>';
+      if (kind === "rules") {
+        h += '<td><code>' + esc(Array.isArray(x.ruleIds) ? x.ruleIds.join(", ") : (x.ruleIds != null ? x.ruleIds : "—")) + '</code></td>' +
+          '<td><code>' + esc(x.path != null ? x.path : "—") + '</code></td>' +
+          '<td><code>' + esc(x.arg != null ? x.arg : "—") + '</code></td>' +
+          '<td>' + esc(x.method || "—") + '</td>';
+      } else {
+        var ip = x.ip;
+        if (Array.isArray(ip)) ip = ip.join(", ");
+        h += '<td><code>' + esc(x.path != null ? x.path : "—") + '</code></td>' +
+          '<td><code>' + esc(ip != null ? ip : "—") + '</code></td>';
+      }
+      h += '<td>' + esc(x.expires || "—") + '</td>' +
+        '<td>' + esc(x.reason || "—") + '</td>' +
+        '<td><button class="btn sm danger" type="button" data-exdel="' + kind + ':' + i + '">删除</button></td></tr>';
+    });
+    h += '</tbody></table></div>';
+    return h;
+  }
+  function renderExcl() {
+    var r = S.excl; if (!r) return;
+    var e = S.exclEdit || { rules: [], allow: [] };
+    var h = '<div class="chips" style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">' +
+      '<span class="tag">path <code>' + esc(r.path || "") + '</code></span>' +
+      '<span class="tag">' + (r.exists ? "文件存在" : "文件不存在（保存后创建）") + '</span>' +
+      '<span class="tag">rules ' + esc(e.rules.length) + '</span>' +
+      '<span class="tag">allow ' + esc(e.allow.length) + '</span>' +
+      (S.exclDirty ? ' <span class="badge b-reload">有未保存修改</span>' : '') + '</div>';
+    if (r.parseError) {
+      h += '<div class="callout" style="margin-top:8px;border-color:var(--bad)"><b>exclusions.json 当前无法解析：</b>' + esc(r.parseError) + '<br>请手工修复该文件后点「重新读取」；解析失败时禁用本面板的编辑 / 保存，避免覆盖原文件。</div>';
+    } else if (r.warnings && r.warnings.length) {
+      h += '<div class="callout" style="margin-top:8px"><b>读取提示：</b>' + r.warnings.map(function (w) { return esc(w); }).join("；") + '</div>';
+    }
+    h += '<div class="subhead">rules · 规则排除（' + e.rules.length + '）</div>' + exclRows("rules", e);
+    h += '<div class="subhead">allow · 整请求白名单（' + e.allow.length + '）</div>' + exclRows("allow", e);
+    if (r.raw) h += '<details style="margin-top:10px"><summary style="cursor:pointer;font-size:12.5px;color:var(--accent)">当前 exclusions.json 原文</summary><div class="outbox"><pre>' + esc(r.raw) + '</pre></div></details>';
+    $("exclBody").innerHTML = h;
+    $("exclMeta").textContent = (r.exists ? "文件存在" : "未创建") + " · rules " + e.rules.length + " / allow " + e.allow.length + (r.parseError ? " · 解析失败" : "");
+    $("exclState").textContent = r.parseError ? "解析失败：请先手工修复文件" : (S.exclDirty ? "有未保存修改（保存后自动 reload）" : "已与磁盘一致");
+    var canEdit = !r.parseError;
+    $("exAddRule").disabled = !canEdit;
+    $("exAddAllow").disabled = !canEdit;
+    $("exclSave").disabled = !canEdit || !S.exclDirty;
+  }
+  function addExRule() {
+    if (!S.exclEdit) return;
+    var ids = ($("exRuleIds").value || "").split(",").map(function (s) { return s.trim(); }).filter(function (s) { return s.length > 0; });
+    var path = ($("exRulePath").value || "").trim();
+    var arg = ($("exRuleArg").value || "").trim();
+    var method = ($("exRuleMethod").value || "").trim();
+    var expires = ($("exRuleExpires").value || "").trim();
+    var reason = ($("exRuleReason").value || "").trim();
+    if (!ids.length && !path && !arg && !method) { toast("至少填写 ruleIds / path / arg / method 之一", true); return; }
+    var entry = {};
+    if (ids.length) entry.ruleIds = ids.map(function (s) { return /^\d+$/.test(s) ? Number(s) : s; });
+    if (path) { try { new RegExp(path); } catch (e) { toast("path 正则非法：" + e.message, true); return; } entry.path = path; }
+    if (arg) { try { new RegExp(arg); } catch (e) { toast("arg 正则非法：" + e.message, true); return; } entry.arg = arg; }
+    if (method) entry.method = method.toUpperCase();
+    if (expires) { if (!/^\d{4}-\d{2}-\d{2}$/.test(expires)) { toast("expires 需为 YYYY-MM-DD", true); return; } entry.expires = expires; }
+    if (reason) entry.reason = reason;
+    S.exclEdit.rules.push(entry); S.exclDirty = true;
+    ["exRuleIds", "exRulePath", "exRuleArg", "exRuleMethod", "exRuleExpires", "exRuleReason"].forEach(function (id) { $(id).value = ""; });
+    renderExcl();
+    toast("已添加规则排除（未保存；点「保存排除项并重载」生效）");
+  }
+  function addExAllow() {
+    if (!S.exclEdit) return;
+    var path = ($("exAllowPath").value || "").trim();
+    var ip = ($("exAllowIp").value || "").trim();
+    var expires = ($("exAllowExpires").value || "").trim();
+    var reason = ($("exAllowReason").value || "").trim();
+    if (!path && !ip) { toast("至少填写 path 或 ip 之一", true); return; }
+    var entry = {};
+    if (path) { try { new RegExp(path); } catch (e) { toast("path 正则非法：" + e.message, true); return; } entry.path = path; }
+    if (ip) entry.ip = ip;
+    if (expires) { if (!/^\d{4}-\d{2}-\d{2}$/.test(expires)) { toast("expires 需为 YYYY-MM-DD", true); return; } entry.expires = expires; }
+    if (reason) entry.reason = reason;
+    S.exclEdit.allow.push(entry); S.exclDirty = true;
+    ["exAllowPath", "exAllowIp", "exAllowExpires", "exAllowReason"].forEach(function (id) { $(id).value = ""; });
+    renderExcl();
+    toast("已添加白名单（未保存；点「保存排除项并重载」生效）");
+  }
+  function saveExcl() {
+    if (!S.exclEdit) return;
+    if (!S.token) { toast("保存 WAF 排除项需要 admin token：先连接管理面", true); return; }
+    $("exclSave").disabled = true; $("exclSave").textContent = "保存并重载中…";
+    postJson("api/waf/exclusions", { version: 1, rules: S.exclEdit.rules, allow: S.exclEdit.allow }).then(function (res) {
+      $("exclSave").textContent = "保存排除项并重载";
+      renderExclResult(res);
+      if (res && res.ok) {
+        toast("WAF 排除项已保存" + (res.reloaded ? "并已重载" : "；需手动重载"));
+        loadExcl();
+        loadBackups();
+        loadOverview();
+        if (S.connected) renderWaf();
+      } else {
+        toast("保存失败：" + ((res && res.message) || "校验未通过"), true);
+        $("exclSave").disabled = false;
+      }
+    }).catch(function (e) {
+      $("exclSave").textContent = "保存排除项并重载";
+      $("exclSave").disabled = false;
+      toast("保存请求失败：" + e, true);
+    });
+  }
+  function renderExclResult(res) {
+    var box = $("exclResult"); box.hidden = false;
+    var ok = res && res.ok !== false;
+    var html = '<div class="panel ' + (ok ? "res-ok" : "res-bad") + ' res-tight"><div class="panel-b">';
+    if (!ok) {
+      html += '<p class="resline"><b>未写入</b> · ' + esc((res && res.message) || "保存失败") + '</p>';
+      if (res && res.errors && res.errors.length) html += '<ul class="errlist">' + res.errors.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join("") + '</ul>';
+      html += '</div></div>'; box.innerHTML = html; return;
+    }
+    html += '<p class="resline"><b>排除项已保存</b> · rules ' + esc(res.rules) + ' / allow ' + esc(res.allow) + ' → <code>' + esc(res.path || "") + '</code></p>';
+    html += '<p class="resline" style="font-size:12.5px">' + esc(res.message || "") + '</p>';
+    if (res.reloaded) {
+      html += '<p class="resline"><span class="badge b-reload">重载</span> <b>已即时重载</b>（included ' + esc(res.included != null ? res.included : "-") + ' · skipped ' + esc(res.skipped != null ? res.skipped : "-") + '）</p>';
+    } else {
+      html += '<p class="resline"><span class="badge b-restart">待重载</span> <b>即时重载未成功：</b>' + esc(res.reloadError || "未知原因") + ' → 到「<a href="#hot" style="color:var(--accent)">即时操作</a>」点「重载规则」，或 <code>owc-cli waf reload</code>。</p>';
+    }
+    if (res.warnings && res.warnings.length) html += '<ul class="errlist" style="color:var(--warn)">' + res.warnings.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join("") + '</ul>';
+    html += '</div></div>'; box.innerHTML = html;
+  }
+
+  // ---------------- bind ----------------
+  $("cfgGroups").addEventListener("input", onCfgEdit);
+  $("cfgGroups").addEventListener("change", onCfgEdit);
+  $("cfgSave").addEventListener("click", saveCfg);
+  $("cfgReset").addEventListener("click", function () { S.dirty = {}; renderGroups(); $("cfgResult").hidden = true; });
+  $("cfgReload").addEventListener("click", function () { loadConfig().then(function () { loadOverview(); reloadRawIfClean(); toast("已重新读取配置"); }); });
+  $("connBtn").addEventListener("click", connect);
+  $("connClear").addEventListener("click", function () { S.token = ""; S.connected = false; S.roles = []; try { sessionStorage.removeItem("owc-admin-token"); } catch (e) {} var ti = $("tokenInput"); if (ti) ti.value = ""; renderConn(); refreshLive(); });
+  $("tokenInput").addEventListener("keydown", function (ev) { if (ev.key === "Enter") connect(); });
+  document.addEventListener("click", function (ev) {
+    var wb = ev.target.closest ? ev.target.closest("[data-waf]") : null;
+    if (wb) { wafOp(wb.getAttribute("data-waf")); return; }
+    var db = ev.target.closest ? ev.target.closest("[data-appdetail]") : null;
+    if (db) { openAppDetail(db.getAttribute("data-appdetail")); return; }
+    var ab = ev.target.closest ? ev.target.closest("[data-appop]") : null;
+    if (ab) { appOp(ab.getAttribute("data-appop"), ab.getAttribute("data-cp")); return; }
+    var xb = ev.target.closest ? ev.target.closest("[data-exdel]") : null;
+    if (xb) {
+      var parts = String(xb.getAttribute("data-exdel")).split(":");
+      var kind = parts[0], idx = parseInt(parts[1], 10);
+      if (S.exclEdit && (kind === "rules" || kind === "allow") && !isNaN(idx)) {
+        S.exclEdit[kind].splice(idx, 1);
+        S.exclDirty = true;
+        renderExcl();
+        toast("已删除条目（未保存；点「保存排除项并重载」生效）");
+      }
+      return;
+    }
+    var rb = ev.target.closest ? ev.target.closest("[data-rollback]") : null;
+    if (rb) { rollbackTo(rb.getAttribute("data-rollback")); }
+    var erb = ev.target.closest ? ev.target.closest("[data-exrollback]") : null;
+    if (erb) { rollbackExclusions(erb.getAttribute("data-exrollback")); }
+  });
+  $("appsRefresh").addEventListener("click", renderApps);
+  $("appDeploy").addEventListener("click", deployApp);
+  $("appUpload").addEventListener("click", uploadApp);
+  $("appUploadFile").addEventListener("change", function () {
+    var f = this.files && this.files[0];
+    $("appUploadState").textContent = f ? (f.name + " · " + fmtNum(f.size) + " B") : "未选择文件";
+  });
+  $("logTabs").addEventListener("click", function (ev) { var b = ev.target.closest ? ev.target.closest("button[data-log]") : null; if (b) loadLogs(b.getAttribute("data-log")); });
+  $("mLogLoad").addEventListener("click", loadMgmtLogs);
+  $("rawLoad").addEventListener("click", function () { loadRaw(); });
+  $("rawSave").addEventListener("click", saveRaw);
+  $("rawEditor").addEventListener("input", onRawEdit);
+  $("tlsReload").addEventListener("click", loadTls);
+  $("tlsSave").addEventListener("click", saveTls);
+  $("bakReload").addEventListener("click", loadBackups);
+  $("exclReload").addEventListener("click", loadExcl);
+  $("exclSave").addEventListener("click", saveExcl);
+  $("exAddRule").addEventListener("click", addExRule);
+  $("exAddAllow").addEventListener("click", addExAllow);
+  $("exPreloadSelf").addEventListener("click", function () {
+    $("exAllowPath").value = "^/admin-console/api/";
+    $("exAllowReason").value = "管理台 API（loopback + admin token 守卫）；WAF block 模式避免误拦管理台写请求";
+    toast("已填入：点「添加白名单」→「保存排除项并重载」");
+  });
+
+  // scrollspy
+  var links = Array.prototype.slice.call(document.querySelectorAll("#nav a[data-sec]"));
+  var secs = links.map(function (a) { return document.getElementById(a.getAttribute("data-sec")); }).filter(Boolean);
+  var crumb = $("crumb");
+  var names = { overview: "Overview", config: "Config Center", hot: "Hot Operations", apps: "Applications", waf: "WAF Status", runtime: "Runtime", matrix: "Effect Matrix", logs: "Logs", help: "Guide" };
+  function setActive(id) { links.forEach(function (a) { a.classList.toggle("on", a.getAttribute("data-sec") === id); }); if (crumb && names[id]) crumb.textContent = names[id]; }
+  if ("IntersectionObserver" in window && secs.length) {
+    var vis = {};
+    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { vis[e.target.id] = e.isIntersecting; }); for (var s = 0; s < secs.length; s++) if (vis[secs[s].id]) { setActive(secs[s].id); break; } }, { rootMargin: "-30% 0px -60% 0px", threshold: 0 });
+    secs.forEach(function (s) { io.observe(s); }); setActive("overview");
+  }
+
+  // ---------------- boot ----------------
+  function loadOverview() { return api("api/overview").then(function (o) { if (o && o.ok !== false) { S.overview = o; renderOverview(); if (!S.connected) renderWaf(); } }); }
+  try { S.token = sessionStorage.getItem("owc-admin-token") || ""; } catch (e) {}
+  var ti = $("tokenInput"); if (ti && S.token) ti.value = S.token;
+  renderConn();
+  loadOverview();
+  loadConfig();
+  loadLogs("waf");
+  renderRuntime();
+  loadTls();
+  loadBackups();
+  loadExcl();
+  loadRaw();
+  if (S.token) { connect(); }
+})();
+</script>
+</body>
+</html>

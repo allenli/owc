@@ -1,0 +1,49 @@
+// HTTPS / mTLS / SNI 示例片段（conf/examples/server.https.jsonc）
+// 用法：把下面 connectors[0] 的 tls 段合并到 conf/server.json 的 connectors[0]；按实际文件名/口令修改。
+// 说明：OWC 当前只有 connectors[0] 一个业务连接器；启用 TLS 后该端口只提供 HTTPS（h2 via ALPN / HTTP/1.1）。
+// 建议：TLSv1.2 + TLSv1.3；生产显式配置 AEAD cipherSuites（不写时为 JDK 默认，可能包含 CBC 兼容套件）。
+// 自检：bin/owc check（T-* 检查 keystore/协议/口令/SNI）；重启生效。
+{
+  "connectors": [
+    {
+      "name": "https",
+      "port": 8443,
+      "bind": "0.0.0.0",
+      "protocol": "HTTP/1.1",
+      "tls": {
+        // 默认证书（必填；相对 OWC_HOME 或绝对路径；PKCS12）。
+        "keyStore": "conf/keystore.p12",
+        "keyStoreType": "PKCS12",
+        // 建议用环境变量注入口令：启动前 export OWC_KEYSTORE_PASSWORD=...
+        "keyStorePassword": "${ENV:OWC_KEYSTORE_PASSWORD}",
+        // keyPassword 省略/null/空串/纯空白均回退 keyStorePassword（推荐省略该键或用环境变量）；非空口令原样使用、不 trim。
+        "keyPassword": "${ENV:OWC_KEYSTORE_PASSWORD}",
+        "protocols": ["TLSv1.2", "TLSv1.3"],
+        // 可选：显式 AEAD 套件白名单；空数组=JDK 默认。示例（按 JDK 支持情况裁剪）：
+        "cipherSuites": [
+          "TLS_AES_256_GCM_SHA384",
+          "TLS_AES_128_GCM_SHA256",
+          "TLS_CHACHA20_POLY1305_SHA256",
+          "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+          "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"
+        ],
+        "hsts": true,
+        // 可选 mTLS：校验客户端证书。clientAuth=want（可选）或 need（强制）；需提供 trustStore。
+        "trustStore": "conf/client-trust.p12",
+        "trustStoreType": "PKCS12",
+        "trustStorePassword": "${ENV:OWC_TRUSTSTORE_PASSWORD}",
+        "clientAuth": "want",
+        // 可选 SNI 多证书：未匹配/无 SNI 时回退默认 tls.keyStore；host 精确匹配优先，其次最左通配 *.example.com（仅一级子域）。
+        "sni": [
+          {
+            "host": "app.example.com",
+            "keyStore": "conf/keystore-app.p12",
+            "keyStoreType": "PKCS12",
+            "keyStorePassword": "${ENV:OWC_KEYSTORE_APP_PASSWORD}",
+            "keyPassword": "${ENV:OWC_KEYSTORE_APP_PASSWORD}"
+          }
+        ]
+      }
+    }
+  ]
+}

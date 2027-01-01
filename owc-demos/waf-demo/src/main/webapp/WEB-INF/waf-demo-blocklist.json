@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "source": "owc-waf-demo",
+  "updatedAt": "2026-12-25T00:00:00Z",
+  "ips": [],
+  "domains": [],
+  "userAgents": ["OWC-WAF-Demo-Bot"],
+  "paths": ["^/waf-demo/blocked-path"],
+  "hashes": []
+}

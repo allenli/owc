@@ -1,0 +1,47 @@
+# Maven / Java
+target/
+*.class
+
+# 运行产物（勿入库）
+logs/
+work/
+temp/
+apps/*
+!apps/.gitkeep
+*.log
+
+# 本地工具目录（可选 JDK/Maven/toolchains；不提交）
+.owc-tools/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# 打包产物
+*.jar
+!**/src/**/*.jar
+*.zip
+*.tar.gz
+
+# 发行/打包产物（由脚本重建）
+/dist/
+*.war
+build/
+test-fixtures/tomcat/
+packaging/*.rpm
+*.dmg
+*.pkg
+*.deb
+*.msi
+
+# Python 缓存
+__pycache__/
+*.pyc

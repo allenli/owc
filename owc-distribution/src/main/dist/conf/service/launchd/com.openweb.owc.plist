@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+  <!--
+    OWC launchd 服务样例（macOS）。
+    用法：
+      1. 按下方路径部署 OWC 到 /opt/owc（或把本文件内路径改为实际 $OWC_HOME）；
+      2. 复制到 ~/Library/LaunchAgents/com.openweb.owc.plist（当前用户）或
+         /Library/LaunchDaemons/com.openweb.owc.plist（系统级；需 root 权限）；
+      3. launchctl load -w <plist> 启动；launchctl unload <plist> 停止。
+    说明：
+      - ProgramArguments 使用 `owc run` 前台运行；KeepAlive=true 表示异常退出后自动拉起；
+      - JAVA_HOME 可按实际 JDK 21 路径修改；JAVA_OPTS 可覆盖堆/系统属性（见 CONFIGURATION.md）；
+      - 日志路径 /opt/owc/logs/ 需存在且运行用户可写；StandardOutPath/StandardErrorPath 为 launchd 捕获输出。
+      - 发行包自带 runtime/；若改用内置 runtime，可去掉 JAVA_HOME（bin/owc 自动优先 runtime/）。
+  -->
+<dict>
+  <key>Label</key>
+  <string>com.openweb.owc</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/owc/bin/owc</string>
+    <string>run</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>/opt/owc</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>JAVA_HOME</key>
+    <string>/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home</string>
+    <key>JAVA_OPTS</key>
+    <string>-Xms256m -Xmx512m</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>/opt/owc/logs/launchd.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>/opt/owc/logs/launchd.err.log</string>
+</dict>
+</plist>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE struts PUBLIC
+    "-//Apache Software Foundation//DTD Struts Configuration 7.5//EN"
+    "https://struts.apache.org/dtds/struts-7.5.dtd">
+<struts>
+  <constant name="struts.devMode" value="false"/>
+  <constant name="struts.enable.DynamicMethodInvocation" value="false"/>
+
+  <!-- /api：json-default（继承 struts-default，额外提供 result-type "json"，来自 struts2-json-plugin） -->
+  <package name="api" extends="json-default" namespace="/api">
+    <action name="hello" class="com.openweb.owc.demos.struts.HelloAction">
+      <result name="success" type="json">
+        <param name="root">payload</param>
+      </result>
+    </action>
+  </package>
+
+  <!-- /：HTML 页面（dispatcher 结果 → JSP） -->
+  <package name="pages" extends="struts-default" namespace="/">
+    <action name="hello" class="com.openweb.owc.demos.struts.PageAction">
+      <result name="success" type="dispatcher">
+        <param name="location">/struts-hello.jsp</param>
+      </result>
+    </action>
+  </package>
+</struts>

@@ -1,0 +1,44 @@
+# OWC Docker Compose 示例（单机）
+# 用法（在仓库根目录）：
+#   docker compose -f docker/docker-compose.yml up -d --build
+#   docker compose -f docker/docker-compose.yml ps            # 健康状态
+#   curl http://127.0.0.1:8080/                               # 默认 ROOT 门户（镜像自带 apps/ROOT.war）
+#   curl http://127.0.0.1:8080/hello/                          # 需先放入示例应用（见下）
+#   docker compose -f docker/docker-compose.yml exec owc /opt/owc/bin/owc-cli user-add --name admin --roles admin
+#   docker compose -f docker/docker-compose.yml logs -f owc
+#   docker compose -f docker/docker-compose.yml down
+services:
+  owc:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: owc:0.9.0
+    container_name: owc
+    ports:
+      - "8080:8080"          # 业务 HTTP；管理面 9080 仅在容器内回环（默认不发布）
+    environment:
+      JAVA_OPTS: "-Xms256m -Xmx512m"
+    volumes:
+      - apps-data:/opt/owc/apps
+      - logs-data:/opt/owc/logs
+      - work-data:/opt/owc/work
+    # 示例应用：基础镜像内已有 /opt/owc/examples/hello.war；
+    # 可 docker compose exec owc cp examples/hello.war apps/（自动部署 ≤10s）
+    restart: unless-stopped
+    # OWC 默认 shutdownGracePeriodSec=30（优雅 drain 在途请求）→ 给编排器留足余量，避免 10s 默认超时被 SIGKILL。
+    stop_grace_period: 40s
+    healthcheck:
+      # 用镜像内置 owc-cli 探管理面回环（无需 curl/wget）；探针为短命 JVM，单独用小的 JAVA_OPTS，
+      # 避免继承服务端 -Xms256m 的堆预提交（与 Dockerfile HEALTHCHECK 等价）。
+      test: ["CMD-SHELL", "JAVA_OPTS='-Xms16m -Xmx64m' /opt/owc/bin/owc-cli health --url http://127.0.0.1:9080"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  apps-data:
+  logs-data:
+  work-data:

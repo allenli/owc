@@ -1,0 +1,15 @@
+{
+  "enabled": true,
+  "mode": "detect",
+  "anomalyThreshold": 3,
+  "login": {
+    "enabled": true,
+    "paths": ["/waf-demo/login"],
+    "ip": { "maxAttempts": 5, "windowSeconds": 60, "blockSeconds": 120 },
+    "account": { "maxAttempts": 100 }
+  },
+  "upload": { "enabled": true, "paths": ["/waf-demo/upload"] },
+  "response": { "enabled": true, "crs": true, "phishing": true },
+  "blocklist": { "enabled": true, "file": "conf/waf/blocklist.json" },
+  "autoban": { "enabled": true, "threshold": 5, "windowSeconds": 60, "banSeconds": 120, "countInDetect": false }
+}

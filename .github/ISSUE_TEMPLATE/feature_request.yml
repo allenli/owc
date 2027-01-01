@@ -1,0 +1,41 @@
+name: Feature request
+description: Propose a capability or improvement for OpenWeb Container.
+title: "[Feature]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please describe the problem and the proposed change. For large changes (public API, configuration keys, security behavior, or new dependencies), consider opening a design discussion first. See [CONTRIBUTING.md](https://github.com/allenli/owc/blob/main/CONTRIBUTING.md).
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What are you trying to do, and what is missing or difficult today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the API, configuration, behavior, or documentation you would like to see.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Existing workarounds, other designs, or related Tomcat/Jakarta behavior.
+  - type: textarea
+    id: impact
+    attributes:
+      label: Compatibility and security impact
+      description: Could this change existing behavior, configuration, or security boundaries? Mention license/dependency implications if relevant.
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and design documentation first.
+          required: true
+        - label: I understand this project targets Jakarta Servlet 6.0 / EE 10 and documents its known boundaries.
+          required: true

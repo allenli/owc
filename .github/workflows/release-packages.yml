@@ -1,0 +1,130 @@
+name: release-packages
+
+# Manual, unsigned installer/package build. This workflow uploads workflow
+# artifacts only; it does NOT create tags, GitHub Releases or release assets.
+# Signing/notarization credentials are intentionally not referenced.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+
+jobs:
+  macos-installers:
+    name: macos-installers
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Build distribution tree (macOS arm64 runtime)
+        run: |
+          mvn -B -q -Dmaven.test.skip=true install
+          python3 scripts/build-demo-wars.py
+          python3 scripts/build-runtime.py
+          python3 scripts/build-distribution.py --no-build
+      - name: Build + verify .dmg/.pkg (ad-hoc signed, unsigned for distribution)
+        run: python3 scripts/build-installers.py --platform macos
+      - name: Upload macOS workflow artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: macos-installers
+          path: |
+            dist/installers/*.dmg
+            dist/installers/*.pkg
+            dist/installers/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+
+  linux-deb-rpm:
+    name: linux-deb-rpm
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Build distribution tree (Linux runtime)
+        run: |
+          mvn -B -q -Dmaven.test.skip=true install
+          python3 scripts/build-demo-wars.py
+          python3 scripts/build-runtime.py
+          python3 scripts/build-distribution.py --no-build
+      - name: Build .deb (pure Python)
+        run: python3 scripts/build-installers.py --platform linux
+      - name: "RPM build (best effort; requires rpmbuild validation)"
+        continue-on-error: true
+        run: |
+          VERSION="$(python3 scripts/project-version.py)"
+          sudo apt-get update && sudo apt-get install -y rpm
+          rpmbuild -bb packaging/rpm/owc.spec \
+            --define "_topdir $PWD/build/rpm" \
+            --define "owc_dist $PWD/dist/owc-${VERSION}" \
+            --define "owc_version ${VERSION}~snapshot"
+          ls -la build/rpm/RPMS/noarch/ || true
+      - name: Upload Linux workflow artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: linux-installers
+          path: |
+            dist/installers/*.deb
+            dist/installers/SHA256SUMS
+            build/rpm/RPMS/noarch/*.rpm
+          if-no-files-found: warn
+          retention-days: 14
+
+  windows-msi:
+    name: windows-msi
+    # Best-effort: jpackage MSI requires WiX on the runner; unsigned only.
+    runs-on: windows-latest
+    continue-on-error: true
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Build distribution tree (Windows runtime)
+        shell: bash
+        run: |
+          mvn -B -q -Dmaven.test.skip=true install
+          python3 scripts/build-demo-wars.py
+          python3 scripts/build-runtime.py
+          python3 scripts/build-distribution.py --no-build
+      - name: jpackage MSI (requires WiX on runner)
+        shell: bash
+        run: |
+          VERSION="$(python3 scripts/project-version.py)"
+          mkdir -p dist/installers
+          jpackage --type msi --name OWC --input "dist/owc-${VERSION}" \
+            --main-jar "lib/owc-distribution-${VERSION}.jar" \
+            --main-class com.openweb.owc.distribution.DistributionLauncher \
+            --app-version "${VERSION}" --win-menu --win-shortcut --win-dir-chooser \
+            --java-options "-Xms256m" --java-options "-Xmx512m" \
+            --dest dist/installers
+      - name: Upload Windows workflow artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows-msi
+          path: dist/installers/*.msi
+          if-no-files-found: warn
+          retention-days: 14

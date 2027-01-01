@@ -1,0 +1,10 @@
+**/target/
+dist/
+test-fixtures/
+.tools/
+logs/
+.git/
+.gitignore
+*.tar.gz
+*.zip
+*.log
