@@ -2,6 +2,29 @@
 
 本文件记录 OpenWeb Container 公开版本的变更。内部研发历史、阶段证据与发布检查单不随公开仓库提供。
 
+## [0.9.0-r1] - 2027-01-01
+
+安全修订快照（项目版本号保持 `0.9.0`；tag `v0.9.0-r1`）。修复 CodeQL 代码扫描告警与 demo 依赖安全问题。
+
+### 安全修复
+
+- **核心运行时**：`DefaultServlet` 缓存 Range 写入增加严格边界校验并使用 `Math.toIntExact`，消除请求可控 `long → int` 窄化；`ElEvaluator` 整型运算改用 `long` 精确计算，消除 `double → long` 窄化；新增 8 项回归测试。
+- **admin-console**：备份恢复路径改为 `toRealPath()` + 同目录校验（阻断目录外符号链接）；keystore 路径增加长度/控制字符校验与真实路径规范化；WAF 排除项正则增加 ReDoS 静态审查（拒绝嵌套量词/超大上界/超长模式，不安全模式不编译、不落盘）。
+- **waf-demo / monitoring-demo**：统一 `htmlEscape` 集中转义（`& < > " '`），覆盖 404 回显、contextPath、serverInfo 等；演示端点契约不变。
+- **依赖升级**：`springmvc-demo` 升级 Spring Web MVC `6.2.19 → 7.0.12`；`springboot-demo` 升级 Spring Boot `3.5.16 → 4.1.4`（Spring Framework 7.0.12；使用 Boot 4 的 `spring-boot-starter-webmvc`，不内嵌 Tomcat）；修复 GHSA-cqhh-73qg-8434 / GHSA-j9f9-w8pj-32f8 / GHSA-pc63-qcmh-9cmg（CVE-2026-59313 / CVE-2026-47890 / CVE-2026-47884）。
+
+### CodeQL 与依赖告警
+
+- 37 条 CodeQL 告警全部 triage：10 条 main 代码告警已修复关闭；25 条测试代码告警按 `used in tests` 记录 dismiss；2 条管理员配置正则告警按 `won't fix` 记录 dismiss（保留正则语义 + ReDoS 防护）。当前 open = 0。
+- Dependabot `spring-webmvc 6.2.19` 3 条 Critical 告警随依赖升级关闭；当前 open = 0。
+
+### 兼容性与边界
+
+- 未采用 Spring 7.1.x / Boot 4.2.x：其 `CharacterEncodingFilter` 依赖 Servlet 6.1 / EE 11 API `setCharacterEncoding(Charset)`，在 OWC（Servlet 6.0）上会 500。Spring Framework 7.0.12 仍按 Servlet 6.1 API 编译，本次仅在 OWC Servlet 6.0 的 demo 路径验证通过；async/functional/带 charset 的 `ResponseEntity` 等可选路径不在验证范围。
+- Spring Boot demo 使用 Jackson 3（`tools.jackson.core` 3.1.9）；Spring MVC demo 保持 Jackson 2.18.13。
+- 本修订不改变项目版本号（`0.9.0`）；发行资产版本号/文件名仍为 `0.9.0`，发布 tag 为 `v0.9.0-r1`；安装器仍为 ad-hoc/unsigned，Windows MSI/RPM 不在本批资产中；TCK 沿用 0.9.0 自测基线（本次未改变协议/容器规范行为，未重跑 TCK）。
+- 公开 CI 4/4 success、CodeQL 分析成功、demo/发行冒烟全部 PASS；25 项发行资产重新构建并通过扫描与 SHA256 校验。
+
 ## [0.9.0] - 2027-01-01
 
 首个公开版本，基于 0.9.0 代码基线整理并脱敏。
