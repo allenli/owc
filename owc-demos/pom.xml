@@ -54,7 +54,7 @@
     <maven.surefire.plugin.version>3.5.2</maven.surefire.plugin.version>
     <servlet.api.version>6.0.0</servlet.api.version>
     <struts.version>7.5.1</struts.version>
-    <spring.version>7.0.12</spring.version>
+    <spring.version>7.1.1</spring.version>
     <jackson.version>2.18.13</jackson.version>
     <javamelody.version>2.9.0</javamelody.version>
   </properties>
