@@ -6,6 +6,8 @@
 
 > OpenWeb Container (OWC) 0.9.0 —— 自主研发的 Java Web 容器与应用运行中间件。
 > 仓库：<https://github.com/allenli/owc> · 默认分支 `main` · 克隆：`git clone https://github.com/allenli/owc.git`
+>
+> **安全修订 `v0.9.0-r1`（2027-01-01）**：修复 CodeQL 告警并升级 Spring 演示依赖（Spring Web MVC 7.0.12 / Spring Boot 4.1.4，修复 3 条 Critical GHSA）；版本号保持 `0.9.0`。详见 [CHANGELOG](CHANGELOG.md) 与 [Security Refresh 1](https://github.com/allenli/owc/releases/tag/v0.9.0-r1)。
 
 OWC 面向 Jakarta Servlet 6.0 生态，使用 JDK 21 和自研 NIO 网络栈实现，不依赖、不包装 Tomcat。它提供独立运行、WAR 部署、HTTP/1.1 与 HTTP/2、TLS、会话、JSP、WebSocket、管理面/CLI 与可选的 WAF（基于 OWASP CRS 规则内容）。本项目适合用于学习 Web 容器实现、构建轻量 Java Web 运行环境，以及作为进一步定制的底座。
 
