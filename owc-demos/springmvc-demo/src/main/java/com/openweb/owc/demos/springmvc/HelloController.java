@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Spring MVC 6 演示：@RestController（JSON 响应，Jackson 序列化）。
+ * Spring MVC 7 演示：@RestController（JSON 响应，Jackson 序列化）。
  * {@code GET /api/hello?name=OWC}、{@code GET /api/hello/OWC}、{@code GET /api/time}。
  */
 @RestController

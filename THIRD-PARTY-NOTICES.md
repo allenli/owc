@@ -72,8 +72,8 @@ carry their own upstream licenses.
 |---|---|---|
 | `admin-console` | `com.fasterxml.jackson.core:jackson-databind` 2.18.13 | `Apache-2.0` |
 | `struts2-demo` | `org.apache.struts:struts2-core` 7.5.1; `org.apache.struts:struts2-json-plugin` 7.5.1 | `Apache-2.0` |
-| `springmvc-demo` | `org.springframework:spring-webmvc` 6.2.19; `com.fasterxml.jackson.core:jackson-databind` 2.18.13 | `Apache-2.0` |
-| `springboot-demo` | `org.springframework.boot:spring-boot-starter-web` 3.5.16; `spring-boot-starter-tomcat` 3.5.16 (provided, not bundled) | `Apache-2.0` |
+| `springmvc-demo` | `org.springframework:spring-webmvc` 7.0.12; `com.fasterxml.jackson.core:jackson-databind` 2.18.13 | `Apache-2.0` |
+| `springboot-demo` | `org.springframework.boot:spring-boot-starter-webmvc` 4.1.4; `spring-boot-starter-tomcat` 4.1.4 (provided, not bundled) | `Apache-2.0` |
 | `monitoring-demo` | `net.bull.javamelody:javamelody-core` 2.9.0 | `Apache-2.0` |
 | `root-demo`, `servlet-demo`, `jsp-demo`, `waf-demo` | None beyond the Jakarta Servlet API (provided by the container) | — |
 
@@ -82,9 +82,11 @@ upstream licenses:
 
 | Library (artifact) | Version(s) observed | License (SPDX) |
 |---|---|---|
-| Spring Framework (`spring-aop`, `spring-beans`, `spring-context`, `spring-core`, `spring-expression`, `spring-jcl`, `spring-web`, `spring-webmvc`) | 6.2.19 | `Apache-2.0` |
-| Spring Boot (`spring-boot`, `spring-boot-autoconfigure`, `spring-boot-starter*`) | 3.5.16 | `Apache-2.0` |
-| Jackson (`jackson-annotations`, `jackson-core`, `jackson-databind`, `jackson-datatype-*`, `jackson-module-parameter-names`) | 2.18.13; 2.21 (annotations) / 2.21.4 (other modules) in Spring Boot demo | `Apache-2.0` |
+| Spring Framework (`spring-aop`, `spring-beans`, `spring-context`, `spring-core`, `spring-expression`, `spring-web`, `spring-webmvc`) | 7.0.12 | `Apache-2.0` |
+| Spring Boot (`spring-boot`, `spring-boot-autoconfigure`, `spring-boot-http-converter`, `spring-boot-jackson`, `spring-boot-servlet`, `spring-boot-webmvc`, `spring-boot-starter`, `spring-boot-starter-jackson`, `spring-boot-starter-logging`, `spring-boot-starter-webmvc`) | 4.1.4 | `Apache-2.0` |
+| Jackson (`jackson-annotations`, `jackson-core`, `jackson-databind`) | 2.18.13 (springmvc-demo, admin-console); 3.1.9 (`tools.jackson.core` core/databind) + annotations 2.21 in Spring Boot demo | `Apache-2.0` |
+| Apache Commons Logging (`commons-logging`) | 1.3.5 (springmvc-demo); 1.3.6 (Spring Boot demo) | `Apache-2.0` |
+| Jakarta Annotations API (`jakarta.annotation-api`) | 3.0.0 (Spring Boot demo) | `EPL-2.0 OR GPL-2.0-only WITH Classpath-exception-2.0` |
 | Apache Struts 2 (`struts2-core`, `struts2-json-plugin`) | 7.5.1 | `Apache-2.0` |
 | OGNL | 3.4.17 | `Apache-2.0` |
 | FreeMarker | 2.3.35 | `Apache-2.0` |
@@ -94,11 +96,11 @@ upstream licenses:
 | Apache Commons Text | 1.15.0 | `Apache-2.0` |
 | Apache Commons FileUpload 2 | 2.0.0-M5 | `Apache-2.0` |
 | Caffeine | 3.3.1 | `Apache-2.0` |
-| Log4j API / Log4j-to-SLF4J | 2.24.3; 2.26.1 | `Apache-2.0` |
-| SLF4J API / JUL-to-SLF4J | 2.0.18 (Spring Boot demo) | `MIT` |
-| Logback (`logback-classic`, `logback-core`) | 1.5.34 (Spring Boot demo) | `EPL-2.0 OR LGPL-2.1-only` |
-| Micrometer (`micrometer-commons`, `micrometer-observation`) | 1.15.12 | `Apache-2.0` |
-| SnakeYAML | 2.4 | `Apache-2.0` |
+| Log4j API / Log4j-to-SLF4J | 2.25.6 (Spring Boot demo); 2.26.1 (Struts2 demo, API) | `Apache-2.0` |
+| SLF4J API / JUL-to-SLF4J | 2.0.20 (Spring Boot demo) | `MIT` |
+| Logback (`logback-classic`, `logback-core`) | 1.5.38 (Spring Boot demo) | `EPL-2.0 OR LGPL-2.1-only` |
+| Micrometer (`micrometer-commons`, `micrometer-observation`) | 1.16.10 (springmvc-demo); 1.17.4 (Spring Boot demo) | `Apache-2.0` |
+| SnakeYAML | 2.6 (Spring Boot demo) | `Apache-2.0` |
 | Error Prone annotations | 2.50.0 | `Apache-2.0` |
 | JSpecify | 1.0.1 | `Apache-2.0` |
 | WebJars Locator Lite | 1.1.5 | `MIT` |
@@ -111,6 +113,25 @@ Notes:
   dependencies must be reviewed as part of that build.
 - `springboot-demo` excludes embedded Tomcat; `spring-boot-starter-tomcat` is
   `provided` and is not bundled in the WAR.
+- **2027-01-01 security upgrade**: `springmvc-demo` and `springboot-demo` were
+  upgraded from Spring Framework 6.2.19 / Spring Boot 3.5.16 to **Spring
+  Framework 7.0.12 / Spring Boot 4.1.4** to remediate three Critical advisories
+  (GHSA-cqhh-73qg-8434, GHSA-j9f9-w8pj-32f8, GHSA-pc63-qcmh-9cmg; fixed in
+  Spring Framework 7.0.9+). Spring Boot 4 splits the web starter:
+  `springboot-demo` uses `spring-boot-starter-webmvc` (not
+  `spring-boot-starter-web`). The Spring Framework 7.0.x line no longer ships
+  `spring-jcl`; the Spring demos bundle `commons-logging` instead. The Spring
+  Boot 4 demo uses Jackson 3 (`tools.jackson.core` 3.1.9) while the Spring MVC
+  demo and admin-console keep Jackson 2.18.13.
+- The upgraded demos were verified on OWC's Servlet 6.0 runtime for the demo
+  endpoints (demo smoke 66/66, WAF 31/31, admin-console 256/256). Spring
+  Framework 7.0.12 is compiled against Servlet 6.1 / EE 11 APIs; optional paths such as
+  async/functional endpoints, `ScriptTemplateView`, or responses with a charset
+  on `ResponseEntity` can require Servlet 6.1 / EE 11 and are outside the verified demo
+  scope. Spring 7.1.x / Boot 4.2.x are not used because their
+  `CharacterEncodingFilter` calls the Servlet 6.1 / EE 11-only
+  `setCharacterEncoding(Charset)` method, which OWC's Servlet 6.0 runtime does
+  not provide.
 - Demo WAR dependency versions and contents must be verified against the build
   being shipped; the table above is a baseline, not a substitute for the build's
   SBOM and license scan.

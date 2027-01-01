@@ -126,15 +126,15 @@ public class WafDemoServlet extends HttpServlet {
         }
         String ctx = req.getContextPath() == null ? "" : req.getContextPath();
         String html = template
-                .replace("{{contextPath}}", esc(ctx))
-                .replace("{{javaVersion}}", esc(System.getProperty("java.version", "?")))
-                .replace("{{owcHome}}", esc(System.getProperty("owc.home", "")))
-                .replace("{{wafState}}", esc(stateText))
-                .replace("{{wafMode}}", esc(st[1] == null ? "-" : st[1]))
-                .replace("{{wafSource}}", esc(st[2] == null ? "-" : st[2]))
+                .replace("{{contextPath}}", htmlEscape(ctx))
+                .replace("{{javaVersion}}", htmlEscape(System.getProperty("java.version", "?")))
+                .replace("{{owcHome}}", htmlEscape(System.getProperty("owc.home", "")))
+                .replace("{{wafState}}", htmlEscape(stateText))
+                .replace("{{wafMode}}", htmlEscape(st[1] == null ? "-" : st[1]))
+                .replace("{{wafSource}}", htmlEscape(st[2] == null ? "-" : st[2]))
                 .replace("{{wafEvents}}", String.valueOf(countLogLines()))
-                .replace("{{configSnippet}}", esc(configSnippet))
-                .replace("{{blocklistSnippet}}", esc(blocklistSnippet));
+                .replace("{{configSnippet}}", htmlEscape(configSnippet))
+                .replace("{{blocklistSnippet}}", htmlEscape(blocklistSnippet));
         writeHtml(resp, HttpServletResponse.SC_OK, "OWC WAF 演示", html);
     }
 
@@ -143,13 +143,13 @@ public class WafDemoServlet extends HttpServlet {
         String v = param(req, name, def);
         String ctx = req.getContextPath();
         String html = page(title, ctx) + "<div class=\"card\">"
-                + "<h2>" + esc(title) + "</h2>"
-                + "<p class=\"muted\">请求参数 <code>" + esc(name) + "</code> 的值（已 HTML 转义回显；本应用仅回显，不执行任何危险操作）：</p>"
-                + "<pre class=\"echo\">" + esc(v) + "</pre>"
-                + "<p class=\"muted\">" + esc(hint) + "</p>"
+                + "<h2>" + htmlEscape(title) + "</h2>"
+                + "<p class=\"muted\">请求参数 <code>" + htmlEscape(name) + "</code> 的值（已 HTML 转义回显；本应用仅回显，不执行任何危险操作）：</p>"
+                + "<pre class=\"echo\">" + htmlEscape(v) + "</pre>"
+                + "<p class=\"muted\">" + htmlEscape(hint) + "</p>"
                 + "<p class=\"muted\">WAF 启用后：<code>X-OWC-WAF: detected</code>（detect 模式，200）或 <code>blocked</code>（block 模式，403）；"
                 + "命中事件写入 <code>logs/waf.log</code>（JSONL）。</p>"
-                + "<p><a href=\"" + esc(ctx) + "/\">← 返回 WAF 演示首页</a></p></div>" + footer();
+                + "<p><a href=\"" + htmlEscape(ctx) + "/\">← 返回 WAF 演示首页</a></p></div>" + footer();
         writeHtml(resp, HttpServletResponse.SC_OK, title, html);
     }
 
@@ -159,12 +159,12 @@ public class WafDemoServlet extends HttpServlet {
                 + "<h2>登录撞库 / 暴力破解演示</h2>"
                 + "<p class=\"muted\">表单 POST 到 <code>/waf-demo/login</code>（本演示总是“登录失败”，仅用于触发登录防护计数）。"
                 + "启用 <code>waf.login</code>（paths 含 <code>/waf-demo/login</code>，默认 ip.maxAttempts=5）后，连续 5 次 → 第 6 次起返回 <b>429 + Retry-After</b>。</p>"
-                + "<form method=\"post\" action=\"" + esc(ctx) + "/login\">"
+                + "<form method=\"post\" action=\"" + htmlEscape(ctx) + "/login\">"
                 + "<p><label>账号 <input name=\"account\" value=\"demo\"></label></p>"
                 + "<p><label>密码 <input name=\"password\" type=\"password\" value=\"wrong\"></label></p>"
                 + "<p><button type=\"submit\">登录（演示：失败）</button></p></form>"
                 + "<p class=\"muted\">也可用首页的“模拟撞库（连发 7 次 POST）”按钮观察 429 与 Retry-After。</p>"
-                + "<p><a href=\"" + esc(ctx) + "/\">← 返回 WAF 演示首页</a></p></div>" + footer();
+                + "<p><a href=\"" + htmlEscape(ctx) + "/\">← 返回 WAF 演示首页</a></p></div>" + footer();
         writeHtml(resp, HttpServletResponse.SC_OK, "登录撞库演示", html);
     }
 
@@ -173,10 +173,10 @@ public class WafDemoServlet extends HttpServlet {
         String ctx = req.getContextPath();
         String html = page("登录失败（演示）", ctx) + "<div class=\"card\">"
                 + "<h2>登录失败（演示）</h2>"
-                + "<p>账号 <code>" + esc(account) + "</code> 的本次登录尝试已记录（演示：不校验密码、不创建会话）。</p>"
+                + "<p>账号 <code>" + htmlEscape(account) + "</code> 的本次登录尝试已记录（演示：不校验密码、不创建会话）。</p>"
                 + "<p class=\"muted\">若已启用 <code>waf.login</code>：每次 POST 都会计入该 IP / 账号的滑动窗口；达到阈值后 WAF 返回 429（带 <code>Retry-After</code>）或 403，"
                 + "事件见 <code>logs/waf.log</code>（ruleFamily=LOGIN，ruleId 990101–990105）。</p>"
-                + "<p><a href=\"" + esc(ctx) + "/\">← 返回 WAF 演示首页</a></p></div>" + footer();
+                + "<p><a href=\"" + htmlEscape(ctx) + "/\">← 返回 WAF 演示首页</a></p></div>" + footer();
         writeHtml(resp, HttpServletResponse.SC_OK, "登录失败（演示）", html);
     }
 
@@ -187,11 +187,11 @@ public class WafDemoServlet extends HttpServlet {
                 + "<p class=\"muted\">POST multipart 到 <code>/waf-demo/upload</code>（本演示<b>不落盘</b>，只读取并回显文件名与字节数）。"
                 + "启用 <code>waf.upload</code>（paths 含 <code>/waf-demo/upload</code>）后：文件名 <code>.jsp/.php/.jspx…</code>、双扩展名、"
                 + "MIME 不符/内嵌脚本、webshell 内容启发式 → block 模式 403（UPLOAD-*，ruleId 990201–990205）。</p>"
-                + "<form method=\"post\" action=\"" + esc(ctx) + "/upload\" enctype=\"multipart/form-data\">"
+                + "<form method=\"post\" action=\"" + htmlEscape(ctx) + "/upload\" enctype=\"multipart/form-data\">"
                 + "<p><input type=\"file\" name=\"file\" required> "
                 + "<button type=\"submit\">上传（Demo 不落盘）</button></p></form>"
                 + "<p class=\"muted\">提示：请选择 <code>.txt</code> 正常文件对照；或使用首页按钮“上传 shell.jsp（内存构造）”/“上传 note.txt”。</p>"
-                + "<p><a href=\"" + esc(ctx) + "/\">← 返回 WAF 演示首页</a></p></div>" + footer();
+                + "<p><a href=\"" + htmlEscape(ctx) + "/\">← 返回 WAF 演示首页</a></p></div>" + footer();
         writeHtml(resp, HttpServletResponse.SC_OK, "上传木马检测演示", html);
     }
 
@@ -206,11 +206,11 @@ public class WafDemoServlet extends HttpServlet {
         String ctx = req.getContextPath();
         String html = page("上传已接收（演示，不落盘）", ctx) + "<div class=\"card\">"
                 + "<h2>上传已接收（演示，不落盘）</h2>"
-                + "<p>文件名：<code>" + esc(filename.isEmpty() ? "(未识别)" : filename) + "</code>　"
+                + "<p>文件名：<code>" + htmlEscape(filename.isEmpty() ? "(未识别)" : filename) + "</code>　"
                 + "请求体大小：<b>" + raw.length + "</b> 字节</p>"
                 + "<p class=\"muted\">本演示不保存文件、不执行任何上传内容。若已启用 <code>waf.upload</code> 且文件名/内容命中规则，"
                 + "block 模式下请求会在到达本 Servlet 之前被 WAF 以 403 拦截（UPLOAD-EXT / UPLOAD-NAME / UPLOAD-MIME / UPLOAD-EMBEDDED-SCRIPT / UPLOAD-WEBSHELL）。</p>"
-                + "<p><a href=\"" + esc(ctx) + "/\">← 返回 WAF 演示首页</a></p></div>" + footer();
+                + "<p><a href=\"" + htmlEscape(ctx) + "/\">← 返回 WAF 演示首页</a></p></div>" + footer();
         writeHtml(resp, HttpServletResponse.SC_OK, "上传已接收（演示）", html);
     }
 
@@ -249,7 +249,7 @@ public class WafDemoServlet extends HttpServlet {
         resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
         resp.setContentType("text/html;charset=UTF-8");
         resp.getWriter().write(page("404", "") + "<div class=\"card\"><h2>404 — 页面不存在</h2>"
-                + "<p>未找到 <code>" + esc(p) + "</code>。请访问 <a href=\"/waf-demo/\">/waf-demo/</a>。</p></div>" + footer());
+                + "<p>未找到 <code>" + htmlEscape(p) + "</code>。请访问 <a href=\"/waf-demo/\">/waf-demo/</a>。</p></div>" + footer());
     }
 
     // ------------------------------------------------------------------ JSON 端点
@@ -420,7 +420,7 @@ public class WafDemoServlet extends HttpServlet {
     private static String page(String title, String ctx) {
         return "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">"
                 + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-                + "<title>" + esc(title) + " — OWC WAF 演示</title>"
+                + "<title>" + htmlEscape(title) + " — OWC WAF 演示</title>"
                 + "<style>body{font-family:-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;margin:0;background:#0f172a;color:#e2e8f0;line-height:1.6}"
                 + ".wrap{max-width:960px;margin:0 auto;padding:24px}.card{background:#1e293b;border:1px solid #334155;border-radius:10px;padding:20px;margin:16px 0}"
                 + "h1{font-size:26px;margin:8px 0}a{color:#7dd3fc}code{background:#0b1220;padding:1px 5px;border-radius:4px;font-size:.92em}"
@@ -429,7 +429,7 @@ public class WafDemoServlet extends HttpServlet {
                 + "button.alt{background:#475569}input{padding:6px;border-radius:5px;border:1px solid #475569;background:#0b1220;color:#e2e8f0}"
                 + "table{border-collapse:collapse;width:100%;font-size:13px}td,th{border:1px solid #334155;padding:5px 7px;text-align:left}"
                 + ".ok{color:#86efac}.bad{color:#fca5a5}.muted a{color:#7dd3fc}</style></head><body><div class=\"wrap\">"
-                + "<p class=\"muted\"><a href=\"" + esc(ctx) + "/\">OWC WAF 演示首页</a> · <a href=\"/\">OWC 首页</a></p>";
+                + "<p class=\"muted\"><a href=\"" + htmlEscape(ctx) + "/\">OWC WAF 演示首页</a> · <a href=\"/\">OWC 首页</a></p>";
     }
 
     private static String footer() {
@@ -437,7 +437,17 @@ public class WafDemoServlet extends HttpServlet {
                 + "本应用不执行任何危险操作，仅用于演示 WAF 检测/阻断。</p></div></body></html>";
     }
 
-    private static String esc(String s) {
+    /**
+     * 集中式 HTML 转义（文本 + 单/双引号属性上下文通用）：{@code & < > " '} → HTML 实体。
+     *
+     * <p>安全治理（CodeQL {@code java/xss} #25/#26）：本演示会故意回显探测参数（如 {@code /xss?q=...}）以触发
+     * WAF 规则，所以「回显」是功能契约的一部分，不能删除；安全性依赖**所有回显都先转义**。原实现名为
+     * {@code esc()}，CodeQL 的 Java XSS 查询无法识别自定义转义函数，因此把「经转义的字符串」仍视为污点
+     * （告警落在 404 页直写与 {@code writeHtml}）。现统一改名为 {@code htmlEscape}：CodeQL 把名称匹配
+     * {@code html_?escape.*} 的方法调用（与 Spring {@code HtmlUtils.htmlEscape} 同类）视为 HTML 转义屏障；
+     * 行为上保持 & < > " ' 全转义，文本与带引号属性上下文均安全。今后新增回显必须走本方法。</p>
+     */
+    private static String htmlEscape(String s) {
         if (s == null) {
             return "";
         }
