@@ -84,6 +84,7 @@ public final class AdminConsoleServlet extends HttpServlet {
     private static final int MAX_RAW_BODY = 2 * 1024 * 1024;
     private static final int MAX_EXCL_BODY = 512 * 1024;
     private static final int MAX_EXCL_ENTRIES = 500;
+    private static final int MAX_KEYSTORE_PATH_CHARS = 4096;
     private static final int MAX_UPLOAD_BYTES = 64 * 1024 * 1024; // 与管理面 MAX_UPLOAD_BYTES 一致
     private static final List<String> TLS_PROTOCOLS = List.of("TLSv1.3", "TLSv1.2");
     private static final List<String> TLS_WEAK_TOKENS = List.of("NULL", "EXPORT", "ANON", "3DES", "RC4", "DES_CBC", "MD5");
@@ -391,6 +392,17 @@ public final class AdminConsoleServlet extends HttpServlet {
         }
         Path raw = Path.of(p);
         return raw.isAbsolute() ? raw : home().resolve(raw).normalize();
+    }
+
+    /** 路径字符串是否含控制字符（含 NUL）：文件路径不应包含，统一拒绝以免平台相关解析差异。 */
+    private static boolean hasControlChars(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c < 0x20 || c == 0x7f) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @SuppressWarnings("unchecked")
@@ -1970,11 +1982,29 @@ public final class AdminConsoleServlet extends HttpServlet {
             return;
         }
         Path cf = configPath();
+        Path cfDir = cf.getParent();
         Path src = cf.resolveSibling(from).normalize();
-        if (!Objects.equals(src.getParent(), cf.getParent()) || !Files.isRegularFile(src)) {
+        if (cfDir == null || !Objects.equals(src.getParent(), cfDir) || !Files.isRegularFile(src)) {
             json(resp, 404, err("backup_not_found", "备份不存在：" + from));
             return;
         }
+        // 安全治理（CodeQL java/path-injection #2）：from 已由 ROLLBACK_NAME 白名单约束为「备份文件名」，
+        // 这里再做纵深防御——把目录与候选备份解析为真实路径（消解符号链接/..），并校验真实路径仍位于
+        // 配置文件的同目录内；备份文件只能是 server.json.bak* 且必须与 server.json 同目录。
+        Path realDir = null;
+        Path realSrc = null;
+        try {
+            realDir = cfDir.toRealPath();
+            realSrc = src.toRealPath();
+        } catch (IOException ignored) {
+            // 目录/备份不存在或不可解析 → 按「备份不存在」处理（与既有 404 语义一致）
+        }
+        if (realDir == null || realSrc == null || !realSrc.startsWith(realDir)
+                || !realDir.equals(realSrc.getParent()) || !Files.isRegularFile(realSrc)) {
+            json(resp, 404, err("backup_not_found", "备份不存在：" + from));
+            return;
+        }
+        src = realSrc;
         // ---- 2026-12-26：exclusions 联动恢复参数。默认不传 → 行为与既有完全一致（只回滚 server.json）----
         boolean includeExclusions = false;
         Object incObj = body.get("includeExclusions");
@@ -2038,6 +2068,31 @@ public final class AdminConsoleServlet extends HttpServlet {
                 }
                 if (exSrc == null) {
                     exRestoreSkipped = "no_exclusions_snapshot";
+                }
+            }
+            if (exSrc != null) {
+                // 安全治理（CodeQL java/path-injection #1）：exclusionsFrom 已由 EXCL_BACKUP_NAME 白名单约束，
+                // 自动候选也是固定文件名；这里再校验「真实路径仍在 exclusions.json 同目录内」，
+                // 防止符号链接把备份指向目录外（失败按备份不存在 / 无可用快照处理）。
+                Path exRealDir = null;
+                Path exRealSrc = null;
+                try {
+                    exRealDir = exDir == null ? null : exDir.toRealPath();
+                    exRealSrc = exSrc.toRealPath();
+                } catch (IOException ignored) {
+                    // 目录/备份不存在或不可解析 → 视为不可用
+                }
+                if (exRealDir == null || exRealSrc == null || !exRealSrc.startsWith(exRealDir)
+                        || !exRealDir.equals(exRealSrc.getParent()) || !Files.isRegularFile(exRealSrc)) {
+                    if (exclusionsFrom != null) {
+                        json(resp, 404, err("exclusions_backup_not_found", "排除项备份不存在：" + exName));
+                        return;
+                    }
+                    exSrc = null;
+                    exName = null;
+                    exRestoreSkipped = "no_exclusions_snapshot";
+                } else {
+                    exSrc = exRealSrc;
                 }
             }
             if (exSrc != null) {
@@ -2528,13 +2583,35 @@ public final class AdminConsoleServlet extends HttpServlet {
             if (keyPwd != null && keyPwd.length() > 1024) {
                 errors.add("keyPassword 过长（上限 1024 字符）");
             }
-            Path ksPath = resolveHomePath(keyStore, home());
-            if (!Files.isRegularFile(ksPath)) {
+            // 安全治理（CodeQL java/path-injection #3）：keyStore 是管理员显式配置的 TLS 证书库路径
+            // （文档语义：相对 OWC_HOME 或绝对路径，见 docs/deployment/configuration.md），属于「按设计接受
+            // 文件路径」的管理功能；这里做输入约束 + 真实路径规范化（消解符号链接/..，仅接受已存在的
+            // 普通文件），不改变「允许任意绝对/相对路径」的既有契约。残余的「管理员可指定任意文件作为
+            // keystore 读取」风险按设计接受（该端点已受 admin token + loopback/HTTPS 守卫，且仅尝试
+            // KeyStore.load，不回显文件内容）。
+            Path ksPath = null;
+            Path ksReal = null;
+            if (keyStore.length() > MAX_KEYSTORE_PATH_CHARS || hasControlChars(keyStore)) {
+                errors.add("keyStore 路径非法（不能包含控制字符/NUL，且长度上限 "
+                        + MAX_KEYSTORE_PATH_CHARS + " 字符）");
+            } else {
+                try {
+                    ksPath = resolveHomePath(keyStore, home());
+                    ksReal = ksPath.toRealPath();
+                } catch (InvalidPathException e) {
+                    errors.add("keyStore 路径非法：" + shortError(e));
+                } catch (IOException ignored) {
+                    // 文件不存在 / 路径不可解析 → 下面按「不存在」报错
+                }
+            }
+            if (ksPath == null) {
+                // 已在上面记录「路径非法」错误
+            } else if (ksReal == null || !Files.isRegularFile(ksReal)) {
                 errors.add("keyStore 文件不存在或不是普通文件：" + ksPath + "（相对路径按 OWC_HOME 解析）");
             } else if (errors.isEmpty()) {
                 // 与启动时 TlsContextFactory 相同的 JCA 路径：加载 keystore + 解锁私钥（提前发现类型/口令错误）
                 KeyStore ks = null;
-                try (InputStream in = Files.newInputStream(ksPath)) {
+                try (InputStream in = Files.newInputStream(ksReal)) {
                     ks = KeyStore.getInstance(type);
                     ks.load(in, storePwd.toCharArray());
                 } catch (Exception e) {
@@ -2551,7 +2628,7 @@ public final class AdminConsoleServlet extends HttpServlet {
                                 + "（请检查 keyPassword；留空则回退 keyStorePassword）");
                     }
                 }
-                tlsWarningsForPath(ksPath, warnings);
+                tlsWarningsForPath(ksReal, warnings);
             }
             if (!hsts) {
                 warnings.add("TLS 已启用但 hsts=false：建议开启 HSTS（仅对 HTTPS 响应生效）");
@@ -2819,10 +2896,19 @@ public final class AdminConsoleServlet extends HttpServlet {
                 if (s.length() > 4096) {
                     errors.add(p + "." + f + " 过长（上限 4096 字符）");
                 }
-                try {
-                    Pattern.compile(s);
-                } catch (PatternSyntaxException ex) {
-                    errors.add(p + "." + f + " 正则非法：" + ex.getDescription() + "（" + s + "）");
+                // 安全治理（CodeQL java/regex-injection #31/#32）：这里的「正则」本身就是 WAF 排除项的管理员
+                // 配置内容（按设计接受正则，不能用 Pattern.LITERAL/Pattern.quote 改变语义）。除语法校验与
+                // 4096 字符上限外，再按 WAF 同一策略拒绝病态正则（嵌套量词/超大上界/超长），避免保存后对
+                // 每个请求路径/参数匹配时发生灾难性回溯（ReDoS）；不安全模式一律不编译、不落盘。
+                String unsafe = ExclusionRegexSafety.check(s);
+                if (unsafe != null) {
+                    errors.add(p + "." + f + " 正则不安全（ReDoS 防护，已拒绝）：" + unsafe + "（" + s + "）");
+                } else {
+                    try {
+                        Pattern.compile(s);
+                    } catch (PatternSyntaxException ex) {
+                        errors.add(p + "." + f + " 正则非法：" + ex.getDescription() + "（" + s + "）");
+                    }
                 }
                 if ("path".equals(f)) {
                     hasPath = true;
@@ -2936,11 +3022,17 @@ public final class AdminConsoleServlet extends HttpServlet {
                 } else if (s.length() > 4096) {
                     errors.add(p + ".path 过长（上限 4096 字符）");
                 } else {
-                    try {
-                        Pattern.compile(s);
-                        hasPath = true;
-                    } catch (PatternSyntaxException ex) {
-                        errors.add(p + ".path 正则非法：" + ex.getDescription() + "（" + s + "）");
+                    // 同 normalizeExclusionRules：拒绝病态正则（ReDoS 防护）；不安全模式不编译、不落盘。
+                    String unsafe = ExclusionRegexSafety.check(s);
+                    if (unsafe != null) {
+                        errors.add(p + ".path 正则不安全（ReDoS 防护，已拒绝）：" + unsafe + "（" + s + "）");
+                    } else {
+                        try {
+                            Pattern.compile(s);
+                            hasPath = true;
+                        } catch (PatternSyntaxException ex) {
+                            errors.add(p + ".path 正则非法：" + ex.getDescription() + "（" + s + "）");
+                        }
                     }
                 }
             }
@@ -3135,11 +3227,28 @@ public final class AdminConsoleServlet extends HttpServlet {
             return;
         }
         Path p = exclusionsFilePath();
+        Path pDir = p.getParent();
         Path src = p.resolveSibling(from).normalize();
-        if (!Objects.equals(src.getParent(), p.getParent()) || !Files.isRegularFile(src)) {
+        if (pDir == null || !Objects.equals(src.getParent(), pDir) || !Files.isRegularFile(src)) {
             json(resp, 404, err("exclusions_backup_not_found", "排除项备份不存在：" + from));
             return;
         }
+        // 安全治理（CodeQL java/path-injection #4）：from 已由 EXCL_BACKUP_NAME 白名单约束，这里再做
+        // 真实路径边界校验（消解符号链接/.. 后必须仍与 exclusions.json 同目录），并只读取真实路径。
+        Path realDir = null;
+        Path realSrc = null;
+        try {
+            realDir = pDir.toRealPath();
+            realSrc = src.toRealPath();
+        } catch (IOException ignored) {
+            // 目录/备份不存在或不可解析 → 按「备份不存在」处理（与既有 404 语义一致）
+        }
+        if (realDir == null || realSrc == null || !realSrc.startsWith(realDir)
+                || !realDir.equals(realSrc.getParent()) || !Files.isRegularFile(realSrc)) {
+            json(resp, 404, err("exclusions_backup_not_found", "排除项备份不存在：" + from));
+            return;
+        }
+        src = realSrc;
         Map<String, Object> doc;
         try {
             Object parsed = MAPPER.readValue(Files.readString(src, StandardCharsets.UTF_8), Object.class);

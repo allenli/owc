@@ -7,7 +7,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
 /**
- * Spring MVC 6 演示：@Controller 返回逻辑视图名 "page" → InternalResourceViewResolver
+ * Spring MVC 7 演示：@Controller 返回逻辑视图名 "page" → InternalResourceViewResolver
  * （prefix="/" suffix=".jsp"）→ forward 到 /page.jsp（由 OWC JspServlet 渲染）。
  */
 @Controller

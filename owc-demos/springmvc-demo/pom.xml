@@ -10,7 +10,7 @@
   </parent>
   <artifactId>springmvc-demo</artifactId>
   <packaging>war</packaging>
-  <name>springmvc-demo :: Spring MVC 6 演示</name>
+  <name>springmvc-demo :: Spring MVC 7 演示</name>
   <dependencies>
     <dependency>
       <groupId>jakarta.servlet</groupId>

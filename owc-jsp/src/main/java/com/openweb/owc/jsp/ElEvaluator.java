@@ -416,10 +416,34 @@ public final class ElEvaluator {
 
     /** 数值运算：整型操作数（+,-,*,%,整除的 /）保持 Long；否则 Double。 */
     private static Object arithmetic(Object left, Object right, char op) {
-        boolean integral = isIntegral(left) && isIntegral(right);
+        if (isIntegral(left) && isIntegral(right)) {
+            // 整型操作数直接用 long 值计算：既避免大整数先转 double 再窄化回 long 的精度丢失，
+            // 也避免对受 EL 输入影响的 double 做 (long) 窄化转换（CodeQL java/tainted-numeric-cast）。
+            long l = ((Number) left).longValue();
+            long r = ((Number) right).longValue();
+            switch (op) {
+                case '+':
+                    return l + r;
+                case '-':
+                    return l - r;
+                case '*':
+                    return l * r;
+                case '/':
+                    // 非整除回退 double（如 10/4 → 2.5）；除零沿用 double 语义（±Infinity / NaN）。
+                    if (r != 0 && l % r == 0) {
+                        return l / r;
+                    }
+                    return (double) l / (double) r;
+                case '%':
+                    // 除零保留原行为（double NaN → long 0）；其余用 long 取余，避免 double 精度丢失。
+                    return r == 0 ? 0L : l % r;
+                default:
+                    throw new IllegalArgumentException("unsupported operator " + op);
+            }
+        }
         double l = number(left);
         double r = number(right);
-        double result = switch (op) {
+        return switch (op) {
             case '+' -> l + r;
             case '-' -> l - r;
             case '*' -> l * r;
@@ -427,13 +451,6 @@ public final class ElEvaluator {
             case '%' -> l % r;
             default -> throw new IllegalArgumentException("unsupported operator " + op);
         };
-        if (integral && op != '/') {
-            return (long) result;
-        }
-        if (integral && op == '/' && r != 0 && ((long) l % (long) r == 0)) {
-            return (long) result;
-        }
-        return result;
     }
 
     private static boolean isIntegral(Object value) {

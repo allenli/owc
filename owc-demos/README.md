@@ -14,8 +14,8 @@
 | `servlet-demo` | Servlet 6.0（web.xml） | `/servlet-demo/`、`/hello`、`/echo?name=OWC`、`/session` |
 | `jsp-demo` | OWC 自研 JSP 子集 | `/jsp-demo/`、`hello.jsp?name=OWC`、`loop.jsp`、`include.jsp`、`/forward?name=OWC` |
 | `struts2-demo` | Apache Struts 7.5.1（struts2-core + struts2-json-plugin） | `/struts2-demo/api/hello?name=OWC`（JSON）、`/struts2-demo/hello?name=OWC`（JSP result） |
-| `springmvc-demo` | Spring Web MVC 6.2.19 + Jackson 2.18.13 | `/springmvc-demo/api/hello?name=OWC`、`/api/time`、`/page`（JSP view） |
-| `springboot-demo` | Spring Boot 3.5.16（WAR，`SpringBootServletInitializer`，不内嵌 Tomcat） | `/springboot-demo/api/hello?name=OWC`、`/api/time`、`/api/hello/OWC` |
+| `springmvc-demo` | Spring Web MVC 7.0.12 + Jackson 2.18.13 | `/springmvc-demo/api/hello?name=OWC`、`/api/time`、`/page`（JSP view） |
+| `springboot-demo` | Spring Boot 4.1.4（WAR，`SpringBootServletInitializer`，不内嵌 Tomcat） | `/springboot-demo/api/hello?name=OWC`、`/api/time`、`/api/hello/OWC` |
 | `monitoring-demo` | JavaMelody 2.9.0（javamelody-core，web-fragment → MonitoringFilter） | `/monitoring-demo/`、`/monitoring-demo/monitoring`（资源监控仪表盘）、`/work?ms=100`、`/alloc?mb=8`、`/error` |
 | `admin-console` | OWC 管理台（Jackson 2.18.13） | `/admin-console/`、`/admin-console/api/overview`、`/admin-console/api/config`（生效矩阵/配置中心/即时操作/WAF/日志） |
 | `waf-demo` | OWC WAF（无第三方依赖；仅 servlet-api）+ 内置演示配置/blocklist 样例 | `/waf-demo/`（演示首页：状态面板 + 一键探测 + 配置片段）、`/waf-demo/sqli?id=…`、`/xss?q=…`、`/traversal?file=…`、`/rce?cmd=…`、`/redirect?next=…`、`/login`（POST 撞库）、`/upload`（POST multipart）、`/leak`、`/phish`、`/blocked-path`、`/benign`、`/status`、`/events` |

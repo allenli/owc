@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Spring Boot 3 演示：@RestController JSON 响应。
+ * Spring Boot 4 演示：@RestController JSON 响应。
  * {@code GET /api/hello?name=OWC}、{@code GET /api/hello/OWC}、{@code GET /api/time}、{@code GET /api/info}。
  */
 @RestController

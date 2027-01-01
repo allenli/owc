@@ -7,7 +7,7 @@ import org.springframework.web.servlet.config.annotation.ViewResolverRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
- * Spring MVC 6 演示配置：@EnableWebMvc + 组件扫描 + JSP 视图解析（InternalResourceViewResolver）。
+ * Spring MVC 7 演示配置：@EnableWebMvc + 组件扫描 + JSP 视图解析（InternalResourceViewResolver）。
  * 由 web.xml 的 DispatcherServlet（AnnotationConfigWebApplicationContext）加载。
  */
 @Configuration

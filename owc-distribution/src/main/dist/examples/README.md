@@ -16,8 +16,8 @@ ROOT 门户 + admin-console 管理台 + 6 个演示（servlet / jsp / struts2 / 
 | `demos/servlet-demo.war` | `/servlet-demo` | Servlet 6.0（无框架） | `/servlet-demo/`（首页）、`/hello`（纯文本）、`/echo?name=OWC`（JSON）、`/session`（HttpSession 计数） |
 | `demos/jsp-demo.war` | `/jsp-demo` | OWC 自研 JSP（子集） | `/jsp-demo/`（index.jsp）、`hello.jsp?name=OWC`（EL+脚本）、`loop.jsp`、`include.jsp`、`/forward?name=OWC`（Servlet→JSP forward） |
 | `demos/struts2-demo.war` | `/struts2-demo` | Apache Struts 7.5.1（struts2-core + json plugin） | `/struts2-demo/api/hello?name=OWC`（JSON result）、`/struts2-demo/hello?name=OWC`（dispatcher → JSP result） |
-| `demos/springmvc-demo.war` | `/springmvc-demo` | Spring Web MVC 6.2.19（Java 配置 + Jackson） | `/springmvc-demo/api/hello?name=OWC`（@RestController JSON）、`/api/time`、`/page`（@Controller → JSP view） |
-| `demos/springboot-demo.war` | `/springboot-demo` | Spring Boot 3.5.16（WAR 外部容器，`SpringBootServletInitializer`） | `/springboot-demo/api/hello?name=OWC`（JSON）、`/api/time`、`/api/hello/OWC`（@PathVariable） |
+| `demos/springmvc-demo.war` | `/springmvc-demo` | Spring Web MVC 7.0.12（Java 配置 + Jackson） | `/springmvc-demo/api/hello?name=OWC`（@RestController JSON）、`/api/time`、`/page`（@Controller → JSP view） |
+| `demos/springboot-demo.war` | `/springboot-demo` | Spring Boot 4.1.4（WAR 外部容器，`SpringBootServletInitializer`） | `/springboot-demo/api/hello?name=OWC`（JSON）、`/api/time`、`/api/hello/OWC`（@PathVariable） |
 | `demos/waf-demo.war` | `/waf-demo` | OWC WAF（OWASP CRS 4.25.2 + 自研） | `/waf-demo/`（交互式演示：状态 / 一键探测 / 配置片段）、`/sqli`、`/xss`、`/benign`、`/status`、`/events` |
 | `demos/admin-console.war` | `/admin-console` | OWC 自研管理台（Jackson 2.18.13） | `/admin-console/`（配置中心 108 字段 · 即时/重启/未接入 · 即时操作 · 应用 / WAF 状态 / 生效矩阵 / 日志） |
 

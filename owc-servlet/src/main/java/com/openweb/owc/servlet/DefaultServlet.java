@@ -489,6 +489,12 @@ public final class DefaultServlet extends HttpServlet {
             file = resolved;
         }
 
+        // 缓存字节必须与声明的文件长度一致：stat 与 readAllBytes 之间文件被并发修改时，
+        // content.length 可能与 length 不符 → 丢弃缓存字节，回退文件流式路径，避免按错误的长度切片。
+        if (content != null && content.length != length) {
+            content = null;
+        }
+
         String lowerName = file.getFileName().toString().toLowerCase(Locale.ROOT);
         String mime = mimeType(lowerName);
         // R9-CONT-02：静态 error-page 派发（ERROR / jakarta.servlet.error.status_code）必须返回完整错误页：
@@ -645,7 +651,7 @@ public final class DefaultServlet extends HttpServlet {
         }
         OutputStream os = ResponseImpl.containerOutputStream(resp);
         if (content != null) {
-            os.write(content, (int) start, (int) contentLength);
+            writeCachedRange(content, start, contentLength, os);
         } else {
             copyFileRange(file, start, contentLength, os);
         }
@@ -729,7 +735,7 @@ public final class DefaultServlet extends HttpServlet {
                 long partLength = r[1] - r[0] + 1;
                 os.write(headers.get(i));
                 if (content != null) {
-                    os.write(content, (int) r[0], (int) partLength);
+                    writeCachedRange(content, r[0], partLength, os);
                 } else {
                     copyRange(raf, os, r[0], partLength);
                 }
@@ -792,6 +798,24 @@ public final class DefaultServlet extends HttpServlet {
                 remaining -= n;
             }
         }
+    }
+
+    /**
+     * 把已缓存字节数组的 {@code [start, start + count)} 区间写入 {@code os}。
+     *
+     * <p>安全约束：{@code start}/{@code count} 来自请求 {@code Range}（外部可控），不得直接窄化
+     * {@code (int)} 后传给 {@code OutputStream.write(byte[], int, int)}（大值会截断成错误的偏移/长度）。
+     * 因此先相对 {@code content.length} 做严格边界校验：通过后 {@code 0 <= start <= content.length}
+     * 且 {@code 0 <= count <= content.length - start}，二者必然落在 {@code int} 范围内，
+     * 再用 {@link Math#toIntExact(long)} 精确窄化（越界即抛异常，不静默截断）；校验失败同样抛出
+     * {@link IOException}，不会写出部分数据或触发数组越界。</p>
+     */
+    private static void writeCachedRange(byte[] content, long start, long count, OutputStream os) throws IOException {
+        if (start < 0 || count < 0 || start > (long) content.length - count) {
+            throw new IOException("Cached content range out of bounds: start=" + start + ", count=" + count
+                    + ", content.length=" + content.length);
+        }
+        os.write(content, Math.toIntExact(start), Math.toIntExact(count));
     }
 
     /** 动态 gzip（整文件入内存；调用方已限制 ≤8 MiB）。 */
