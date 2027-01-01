@@ -83,7 +83,7 @@
     <jakarta.annotation.version>2.1.1</jakarta.annotation.version>
     <jakarta.authentication.version>3.0.0</jakarta.authentication.version>
     <asm.version>9.7.1</asm.version>
-    <picocli.version>4.7.6</picocli.version>
+    <picocli.version>4.7.7</picocli.version>
 
     <maven.compiler.plugin.version>3.13.0</maven.compiler.plugin.version>
     <maven.surefire.plugin.version>3.5.2</maven.surefire.plugin.version>
